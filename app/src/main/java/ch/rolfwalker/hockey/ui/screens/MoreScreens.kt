@@ -106,6 +106,7 @@ fun MoreScreen() {
                 }
             }
         }
+        UpdateCard()
         NavRow("Benachrichtigungen", "Tore, Spielbeginn, Live-Stand", Icons.Filled.NotificationsActive) { nav.navigate("notifications") }
         NavRow("Geräte", "Angemeldete Geräte verwalten", Icons.Filled.PhoneAndroid) { nav.navigate("devices") }
         NavRow("Entdecken", "Teams und Wissen", Icons.Filled.AutoAwesome) { nav.navigate("discover") }
@@ -131,6 +132,7 @@ fun AboutScreen() {
         Card {
             KeyValue("Version", BuildConfig.VERSION_NAME)
             KeyValue("Build", BuildConfig.VERSION_CODE.toString())
+            KeyValue("Updates", "github.com/rolfwalker71-commits/AndroidHockey")
             KeyValue("Server", Api.baseUrl.host)
         }
     }

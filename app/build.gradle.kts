@@ -21,9 +21,11 @@ android {
         applicationId = "ch.rolfwalker.hockey"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2026120101
+        versionCode = 2026120102
         versionName = "1.1"
         buildConfigField("String", "API_BASE_URL", "\"https://hockeyapp.rolfwalker.ch\"")
+        // In-app update: latest GitHub release of this repository (must be public)
+        buildConfigField("String", "UPDATE_API", "\"https://api.github.com/repos/rolfwalker71-commits/AndroidHockey/releases/latest\"")
     }
 
     signingConfigs {
@@ -41,6 +43,7 @@ android {
         debug {
             // ./gradlew assembleDebug -PapiBase=http://10.0.2.2:3100  → local backend from the emulator
             providers.gradleProperty("apiBase").orNull?.let { buildConfigField("String", "API_BASE_URL", "\"$it\"") }
+            providers.gradleProperty("updateApi").orNull?.let { buildConfigField("String", "UPDATE_API", "\"$it\"") }
             // -Pminify: shrink the debug build like release, to test the R8 rules against a local backend
             if (providers.gradleProperty("minify").isPresent) {
                 isMinifyEnabled = true

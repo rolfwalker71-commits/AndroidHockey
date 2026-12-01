@@ -9,6 +9,9 @@ androidHockey ist die native Android-App (Kotlin, Jetpack Compose, minSdk 28, co
 Gradle-Projekt ohne Android Studio (Kommandozeile reicht). Java 21 (Temurin), Android-SDK unter `~/Library/Android/sdk` (`local.properties`).
 
 ```bash
+# Release: APK bauen, committen, taggen (v<Version>-<Build>), pushen und als GitHub-Release mit APK veröffentlichen
+sh scripts/release.sh 2026120103 "Was ist neu"
+
 # Signierte Release-APK nach ../androidHockey-<Version>-<Build>.apk (Argument setzt versionCode)
 sh scripts/build-apk.sh 2026120102
 
@@ -36,11 +39,12 @@ Paket `ch.rolfwalker.hockey`, eine App ohne weitere Module.
   - `Tracker` fragt die abonnierten Teams ab, vergleicht Ereignisse mit dem gespeicherten Stand und meldet je nach Präferenz (gleiche Schlüssel wie `notification_preferences` im Backend) Spielbeginn, Tore, Drittelende, Spielende, Aufstellung.
   - Ein exakter Wecker (`USE_EXACT_ALARM`) 35 Min. vor Anpfiff startet `LiveService` (Foreground-Service `specialUse`). Dieser fragt alle 15 s ab und hält die Live-Benachrichtigung aktuell (Android 16+: «Live Update» mit ProgressStyle über 3 Drittel und Tor-Markern). Er beendet sich selbst, wenn nichts mehr läuft.
   - `PollWorker` (WorkManager, 15 Min.) dient als Sicherheitsnetz, `BootReceiver` plant nach Neustart/Update neu. «Live verfolgen» im Game Center verfolgt einzelne Spiele manuell.
+- `update/Updater.kt`: «App-Update» in «Mehr» (roter Punkt am Tab, wenn etwas da ist). Fragt `releases/latest` des öffentlichen Repos `rolfwalker71-commits/AndroidHockey` ab, nimmt die `.apk` mit höherem versionCode (aus Dateiname/Tag), lädt sie und installiert sie per PackageInstaller-Session (Android verlangt eine Bestätigung, einmalig auch «Apps installieren erlauben»). Prüft beim Start höchstens alle 6 h. Für Tests im Debug-Build `-PupdateApi=<url>`.
 - `widget/`: Glance-Widgets, je ein Receiver pro iOS-Widget (Spiel, Nächstes Spiel, Live, Letztes Spiel, Tabelle, Spielplan, Übersicht). Daten aus `/api/widget/team/{id}/{type}` (WidgetVM). Teamwahl pro Widget in `WidgetConfigActivity`, Aktualisierung durch Tracker, Live-Dienst und Worker.
 
 ## Konventionen
 
 - Version: `versionName` wie iOS (aktuell 1.1), `versionCode` im Datumsformat `yyyymmddNN` (aktuell 2026120101).
 - Signierung: `hockey-release.jks` + `keystore.properties` liegen lokal im Projekt und sind in `.gitignore`. Den Schlüssel sichern: Ohne ihn lassen sich installierte Apps nicht mehr aktualisieren.
-- Verteilung: APK direkt (Sideload). Es braucht keine Geräte-Registrierung und kein Play-Store-Konto.
+- Verteilung: GitHub-Releases (`https://github.com/rolfwalker71-commits/AndroidHockey/releases`), APK als Asset `androidHockey-<Version>-<Build>.apk`. Neue Versionen nur mit demselben Signierschlüssel, sonst scheitert das In-App-Update. Es braucht keine Geräte-Registrierung und kein Play-Store-Konto.
 - UI-Sprache Deutsch (Schweizer Schreibweise, kein «ß»), Datum `dd.mm.yyyy`, Zeit `hh:mm`. Code-Kommentare und Commit-Messages Englisch.

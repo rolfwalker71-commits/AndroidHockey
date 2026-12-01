@@ -49,6 +49,9 @@ import androidx.navigation.navArgument
 import ch.rolfwalker.hockey.core.AppState
 import ch.rolfwalker.hockey.notify.Tracker
 import ch.rolfwalker.hockey.widget.Widgets
+import ch.rolfwalker.hockey.update.Updater
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import ch.rolfwalker.hockey.ui.screens.AboutScreen
 import ch.rolfwalker.hockey.ui.screens.DevicesScreen
 import ch.rolfwalker.hockey.ui.screens.DiscoverScreen
@@ -94,6 +97,7 @@ fun MainTabs() {
         AppState.publishTeams()
         Tracker.onAppStart(AppState.appContext)
         Widgets.updateAll(AppState.appContext)
+        Updater.check()
     }
     LaunchedEffect(AppState.deepLink) {
         AppState.deepLink?.let { (id, tab) -> nav.openGame(id, tab); AppState.deepLink = null }
@@ -115,7 +119,11 @@ fun MainTabs() {
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(t.icon, null) },
+                            icon = {
+                                // red dot on "Mehr" when an app update is available
+                                if (t.route == "more" && Updater.available != null) BadgedBox(badge = { Badge(containerColor = Tok.live) }) { Icon(t.icon, null) }
+                                else Icon(t.icon, null)
+                            },
                             label = { Text(t.label) },
                             colors = NavigationBarItemDefaults.colors(indicatorColor = Tok.accent.copy(alpha = 0.2f)),
                         )
