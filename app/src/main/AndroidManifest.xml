@@ -94,5 +94,25 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_dashboard" />
         </receiver>
+        <receiver android:name=".widget.GamedayWideWidgetReceiver" android:exported="true" android:label="@string/widget_gameday_wide">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_gameday_wide" />
+        </receiver>
+        <receiver android:name=".widget.NextGameWideWidgetReceiver" android:exported="true" android:label="@string/widget_next_wide">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_wide" />
+        </receiver>
+        <receiver android:name=".widget.LiveWideWidgetReceiver" android:exported="true" android:label="@string/widget_live_wide">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_live_wide" />
+        </receiver>
+        <receiver android:name=".widget.LastGameWideWidgetReceiver" android:exported="true" android:label="@string/widget_last_wide">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_last_wide" />
+        </receiver>
+        <receiver android:name=".widget.StandingsWideWidgetReceiver" android:exported="true" android:label="@string/widget_standings_wide">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_standings_wide" />
+        </receiver>
     </application>
 </manifest>

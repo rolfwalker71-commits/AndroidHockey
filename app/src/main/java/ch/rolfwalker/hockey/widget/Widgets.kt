@@ -32,6 +32,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -57,19 +58,42 @@ import ch.rolfwalker.hockey.ui.MainActivity
 
 // ---------------------------------------------------------------- receivers (one per widget kind, like the iOS widget bundle)
 
-class GamedayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HockeyWidget("gameday") }
-class NextGameWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HockeyWidget("next-game") }
-class LiveWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HockeyWidget("live") }
-class LastGameWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HockeyWidget("last-game") }
-class StandingsWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HockeyWidget("standings") }
-class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HockeyWidget("next-games") }
-class DashboardWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HockeyWidget("dashboard") }
+// Each kind has its own GlanceAppWidget class: Glance finds the placed widgets of a kind by that class.
+class GamedayWidget : HockeyWidget("gameday")
+class NextGameWidget : HockeyWidget("next-game")
+class LiveWidget : HockeyWidget("live")
+class LastGameWidget : HockeyWidget("last-game")
+class StandingsWidget : HockeyWidget("standings")
+class ScheduleWidget : HockeyWidget("next-games", wideLayout = true)
+class DashboardWidget : HockeyWidget("dashboard", wideLayout = true)
+// 4 × 2 variants with large logos
+class GamedayWideWidget : HockeyWidget("gameday", wideLayout = true)
+class NextGameWideWidget : HockeyWidget("next-game", wideLayout = true)
+class LiveWideWidget : HockeyWidget("live", wideLayout = true)
+class LastGameWideWidget : HockeyWidget("last-game", wideLayout = true)
+class StandingsWideWidget : HockeyWidget("standings", wideLayout = true)
+
+class GamedayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = GamedayWidget() }
+class NextGameWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NextGameWidget() }
+class LiveWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LiveWidget() }
+class LastGameWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LastGameWidget() }
+class StandingsWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StandingsWidget() }
+class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ScheduleWidget() }
+class DashboardWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = DashboardWidget() }
+class GamedayWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = GamedayWideWidget() }
+class NextGameWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NextGameWideWidget() }
+class LiveWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LiveWideWidget() }
+class LastGameWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LastGameWideWidget() }
+class StandingsWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StandingsWideWidget() }
 
 object Widgets {
-    private val all = listOf("gameday", "next-game", "live", "last-game", "standings", "next-games", "dashboard")
+    private fun all(): List<HockeyWidget> = listOf(
+        GamedayWidget(), NextGameWidget(), LiveWidget(), LastGameWidget(), StandingsWidget(), ScheduleWidget(), DashboardWidget(),
+        GamedayWideWidget(), NextGameWideWidget(), LiveWideWidget(), LastGameWideWidget(), StandingsWideWidget(),
+    )
 
     suspend fun updateAll(ctx: Context) {
-        all.forEach { runCatching { HockeyWidget(it).updateAll(ctx) } }
+        all().forEach { runCatching { it.updateAll(ctx) } }
     }
 
     fun teamKey(appWidgetId: Int) = "widget-team-$appWidgetId"
@@ -93,7 +117,7 @@ private object WC {
 
 // ---------------------------------------------------------------- widget
 
-class HockeyWidget(private val type: String) : GlanceAppWidget() {
+open class HockeyWidget(private val type: String, private val wideLayout: Boolean = false) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -110,6 +134,7 @@ class HockeyWidget(private val type: String) : GlanceAppWidget() {
             add(teamId)
             vm?.game?.let { add(it.home.id); add(it.away.id) }
             vm?.games?.forEach { add(it.opp.id) }
+            if (type == "standings") vm?.standings?.forEach { add(it.teamId) }
         }
         val logos = logoIds.associateWith { Logos.get(it) }
 
@@ -136,10 +161,12 @@ class HockeyWidget(private val type: String) : GlanceAppWidget() {
         val size = LocalSize.current
         val large = size.height >= 220.dp
         val wide = size.width >= 240.dp
-        when (type) {
-            "standings" -> Standings(vm, wide)
-            "next-games" -> Schedule(vm, logos, wide)
-            "dashboard" -> Dashboard(vm, logos, wide, large)
+        when {
+            type == "standings" && wideLayout -> StandingsWide(vm, logos)
+            type == "standings" -> Standings(vm, wide)
+            type == "next-games" -> Schedule(vm, logos, wide)
+            type == "dashboard" -> Dashboard(vm, logos, wide, large)
+            wideLayout -> GameCardWide(vm, logos)
             else -> GameCard(vm, logos, wide, large)
         }
     }
@@ -230,12 +257,12 @@ private fun GameCard(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean, l
 }
 
 @Composable
-private fun Form(form: List<String>) {
+private fun Form(form: List<String>, pip: Int = 16) {
     Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         form.takeLast(5).forEach { r ->
             val win = r.endsWith("W")
             val c = if (win) WC.win else if (r.startsWith("OT") || r.startsWith("SO")) WC.warn else WC.loss
-            Box(GlanceModifier.size(16.dp).background(c).cornerRadius(8.dp), contentAlignment = Alignment.Center) { T(if (win) "S" else "N", 9.sp, WC.white, bold = true) }
+            Box(GlanceModifier.size(pip.dp).background(c).cornerRadius((pip / 2).dp), contentAlignment = Alignment.Center) { T(if (win) "S" else "N", if (pip < 14) 7.sp else 9.sp, WC.white, bold = true) }
             Spacer(GlanceModifier.width(3.dp))
         }
     }
@@ -271,12 +298,17 @@ private fun Standings(vm: WidgetVM, wide: Boolean) {
 private fun GameLine(r: WGameRow, logos: Map<String, Bitmap?>, wide: Boolean) {
     Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         T(Fmt.dateShort(r.date), 10.sp, WC.fg2, modifier = GlanceModifier.width(if (wide) 64.dp else 52.dp))
-        LogoImg(logos[r.opp.id], 18)
+        LogoImg(logos[r.opp.id], if (wide) 24 else 18)
         Spacer(GlanceModifier.width(6.dp))
+        // name takes the remaining width and is cut with "…"; the result column has a fixed width so nothing collides
         T((if (r.isHome) "" else "@ ") + (if (wide) r.opp.name else r.opp.abbr), 12.sp, modifier = GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.width(6.dp))
         val live = Status.isLive(r.status)
-        val right = r.score?.let { s -> s + (r.result?.let { if (it.endsWith("W")) " S" else " N" } ?: "") } ?: r.time ?: "–"
-        T(right, 12.sp, if (live) WC.live else if (r.result?.endsWith("W") == true) WC.win else if (r.result != null) WC.loss else WC.fg, bold = r.score != null)
+        val right = r.score?.let { sc -> sc + (r.result?.let { if (it.endsWith("W")) " S" else " N" } ?: "") } ?: r.time ?: "–"
+        T(
+            right, 12.sp, if (live) WC.live else if (r.result?.endsWith("W") == true) WC.win else if (r.result != null) WC.loss else WC.fg,
+            bold = r.score != null, align = TextAlign.End, modifier = GlanceModifier.width(52.dp),
+        )
     }
 }
 
@@ -284,7 +316,7 @@ private fun GameLine(r: WGameRow, logos: Map<String, Bitmap?>, wide: Boolean) {
 private fun Schedule(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean) {
     Column(GlanceModifier.fillMaxSize()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            LogoImg(logos[vm.team.id], 18); Spacer(GlanceModifier.width(6.dp))
+            LogoImg(logos[vm.team.id], if (wide) 26 else 18); Spacer(GlanceModifier.width(6.dp))
             T("Spielplan ${vm.team.abbr}", 12.sp, bold = true)
         }
         Spacer(GlanceModifier.height(4.dp))
@@ -297,12 +329,44 @@ private fun Schedule(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean) {
 
 @Composable
 private fun Dashboard(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean, large: Boolean) {
+    if (!wide) { DashboardSmall(vm, logos); return }
+    // 4 × 2: team block left, current/next game and the following games right
+    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Column(GlanceModifier.width(96.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+            LogoImg(logos[vm.team.id], 52)
+            Spacer(GlanceModifier.height(4.dp))
+            T(vm.team.abbr, 13.sp, bold = true, align = TextAlign.Center)
+            T(listOfNotNull(vm.rank?.let { "Rang $it" }, vm.points?.let { "$it Pkt" }).joinToString(" · "), 10.sp, WC.fg2, align = TextAlign.Center)
+            if (vm.form.isNotEmpty()) { Spacer(GlanceModifier.height(4.dp)); Form(vm.form, 12) }
+        }
+        Spacer(GlanceModifier.width(10.dp))
+        Column(GlanceModifier.defaultWeight().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            vm.game?.let { g ->
+                val (status, live) = statusLine(g)
+                Row(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LogoImg(logos[g.home.id], 30); Spacer(GlanceModifier.width(4.dp)); T(g.home.abbr, 11.sp, bold = true)
+                    Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val started = g.home.score != null && g.status != Status.SCHEDULED && g.status != Status.PREGAME
+                        T(if (started) "${g.home.score}:${g.away.score}" else (g.time ?: "vs"), 16.sp, if (live) WC.live else WC.fg, bold = true, align = TextAlign.Center)
+                        T(status, 9.sp, if (live) WC.live else WC.fg2, align = TextAlign.Center)
+                    }
+                    T(g.away.abbr, 11.sp, bold = true); Spacer(GlanceModifier.width(4.dp)); LogoImg(logos[g.away.id], 30)
+                }
+                Spacer(GlanceModifier.height(4.dp))
+            }
+            vm.games.filter { it.id != vm.game?.id }.take(3).forEach { GameLine(it, logos, true) }
+        }
+    }
+}
+
+@Composable
+private fun DashboardSmall(vm: WidgetVM, logos: Map<String, Bitmap?>) {
     Column(GlanceModifier.fillMaxSize()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             LogoImg(logos[vm.team.id], 28); Spacer(GlanceModifier.width(8.dp))
             Column(GlanceModifier.defaultWeight()) {
-                T(if (wide) vm.team.name else vm.team.abbr, 13.sp, bold = true)
-                T(listOfNotNull(vm.rank?.let { "Rang $it" }, vm.points?.let { "$it Pkt" }, vm.gamesPlayed?.let { "$it Sp" }).joinToString(" · "), 11.sp, WC.fg2)
+                T(vm.team.abbr, 13.sp, bold = true)
+                T(listOfNotNull(vm.rank?.let { "Rang $it" }, vm.points?.let { "$it Pkt" }).joinToString(" · "), 11.sp, WC.fg2)
             }
         }
         Spacer(GlanceModifier.height(6.dp))
@@ -311,14 +375,97 @@ private fun Dashboard(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean, 
         vm.game?.let { g ->
             val (status, live) = statusLine(g)
             Row(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(10.dp).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                LogoImg(logos[g.home.id], 20); Spacer(GlanceModifier.width(4.dp)); T(g.home.abbr, 11.sp, bold = true)
-                Spacer(GlanceModifier.defaultWeight())
+                LogoImg(logos[g.home.id], 20); Spacer(GlanceModifier.defaultWeight())
                 T(if (g.home.score != null && g.status != Status.SCHEDULED) "${g.home.score}:${g.away.score}" else status, 12.sp, if (live) WC.live else WC.fg, bold = true)
-                Spacer(GlanceModifier.defaultWeight())
-                T(g.away.abbr, 11.sp, bold = true); Spacer(GlanceModifier.width(4.dp)); LogoImg(logos[g.away.id], 20)
+                Spacer(GlanceModifier.defaultWeight()); LogoImg(logos[g.away.id], 20)
             }
         }
-        if (large) { Spacer(GlanceModifier.height(6.dp)); vm.games.take(4).forEach { GameLine(it, logos, wide) } }
     }
 }
 
+// ---------------------------------------------------------------- 4 × 2 layouts (large logos, everything side by side)
+
+@Composable
+private fun TeamColumn(side: ch.rolfwalker.hockey.core.WSide, bmp: Bitmap?, modifier: GlanceModifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+        LogoImg(bmp, 64)
+        Spacer(GlanceModifier.height(4.dp))
+        T(side.abbr, 14.sp, bold = true, align = TextAlign.Center)
+        T(side.name, 10.sp, WC.fg2, align = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun GameCardWide(vm: WidgetVM, logos: Map<String, Bitmap?>) {
+    val g = vm.game
+    if (g == null) {
+        Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            LogoImg(logos[vm.team.id], 60)
+            Spacer(GlanceModifier.width(14.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                T(vm.team.name, 14.sp, bold = true)
+                T(when (vm.type) { "live" -> "Gerade kein Live-Spiel."; "last-game" -> "Noch kein Spiel gespielt."; else -> "Keine kommenden Spiele." }, 11.sp, WC.fg2, maxLines = 2)
+            }
+        }
+        return
+    }
+    val (status, live) = statusLine(g)
+    val started = g.status == Status.LIVE || g.status == Status.INTERMISSION || g.status == Status.FINISHED
+    val footer = when {
+        live -> g.lastEvent?.let { e ->
+            val what = if (e.type == "goal") "Tor ${e.team ?: ""}" else if (e.type == "penalty") "Strafe ${e.team ?: ""}" else e.type
+            listOfNotNull(what, e.player, e.time).joinToString(" · ")
+        } ?: g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
+        g.status == Status.FINISHED -> g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
+        else -> Fmt.parseISO(g.startAt)?.let { Fmt.countdownCoarse(it) }
+    }
+    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        TeamColumn(g.home, logos[g.home.id], GlanceModifier.defaultWeight())
+        Column(GlanceModifier.width(124.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+            if (live) Pill(if (g.status == Status.INTERMISSION) "PAUSE" else "LIVE", WC.live)
+            else T(if (g.status == Status.FINISHED) "Resultat" else Fmt.dateShort(g.date), 11.sp, WC.fg2, align = TextAlign.Center)
+            Spacer(GlanceModifier.height(2.dp))
+            if (started && g.home.score != null && g.away.score != null) T("${g.home.score}:${g.away.score}", 34.sp, if (live) WC.live else WC.fg, bold = true, align = TextAlign.Center)
+            else T(g.time ?: "vs", 28.sp, bold = true, align = TextAlign.Center)
+            T(if (live) status else if (g.status == Status.FINISHED) status + (g.home.shots?.let { " · Schüsse $it:${g.away.shots ?: "–"}" } ?: "") else if (g.isHome) "Heimspiel" else "Auswärtsspiel", 10.sp, if (live) WC.live else WC.fg2, align = TextAlign.Center)
+            if (!footer.isNullOrBlank()) T(footer, 10.sp, if (!started) WC.accent else WC.fg2, align = TextAlign.Center, maxLines = 2)
+        }
+        TeamColumn(g.away, logos[g.away.id], GlanceModifier.defaultWeight())
+    }
+}
+
+@Composable
+private fun StandingsWide(vm: WidgetVM, logos: Map<String, Bitmap?>) {
+    val rows = vm.standings
+    val idx = rows.indexOfFirst { it.fav }.coerceAtLeast(0)
+    val lo = maxOf(0, minOf(idx - 2, rows.size - 5)); val shown = rows.drop(lo).take(5)
+    val me = rows.getOrNull(idx)
+    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Column(GlanceModifier.width(96.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+            LogoImg(logos[vm.team.id], 52)
+            Spacer(GlanceModifier.height(4.dp))
+            T(me?.let { "Rang ${it.rank}" } ?: vm.team.abbr, 13.sp, bold = true, align = TextAlign.Center)
+            T(me?.let { "${it.pts} Pkt · ${it.gp} Sp" } ?: "", 10.sp, WC.fg2, align = TextAlign.Center)
+            if (vm.form.isNotEmpty()) { Spacer(GlanceModifier.height(4.dp)); Form(vm.form, 12) }
+        }
+        Spacer(GlanceModifier.width(10.dp))
+        Column(GlanceModifier.defaultWeight().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            Row(GlanceModifier.fillMaxWidth()) {
+                T("Tabelle", 11.sp, WC.fg2, bold = true, modifier = GlanceModifier.defaultWeight())
+                T("Sp", 10.sp, WC.fg2, modifier = GlanceModifier.width(26.dp), align = TextAlign.End)
+                T("TD", 10.sp, WC.fg2, modifier = GlanceModifier.width(34.dp), align = TextAlign.End)
+                T("Pkt", 10.sp, WC.fg2, modifier = GlanceModifier.width(32.dp), align = TextAlign.End)
+            }
+            shown.forEach { r ->
+                Row(GlanceModifier.fillMaxWidth().padding(vertical = 1.dp).let { if (r.fav) it.background(WC.panel).cornerRadius(6.dp) else it }, verticalAlignment = Alignment.CenterVertically) {
+                    T("${r.rank}", 11.sp, WC.fg2, modifier = GlanceModifier.width(20.dp))
+                    LogoImg(logos[r.teamId], 18); Spacer(GlanceModifier.width(6.dp))
+                    T(r.abbr, 12.sp, bold = r.fav, modifier = GlanceModifier.defaultWeight())
+                    T("${r.gp}", 11.sp, WC.fg2, modifier = GlanceModifier.width(26.dp), align = TextAlign.End)
+                    T(if (r.gd > 0) "+${r.gd}" else "${r.gd}", 11.sp, WC.fg2, modifier = GlanceModifier.width(34.dp), align = TextAlign.End)
+                    T("${r.pts}", 12.sp, bold = true, modifier = GlanceModifier.width(32.dp), align = TextAlign.End)
+                }
+            }
+        }
+    }
+}

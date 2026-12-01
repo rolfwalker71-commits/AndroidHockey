@@ -15,4 +15,14 @@
     <string name="widget_schedule_desc">Die nächsten Spiele eines Teams.</string>
     <string name="widget_dashboard">Übersicht</string>
     <string name="widget_dashboard_desc">Rang, Form, nächstes und letztes Spiel auf einen Blick.</string>
+    <string name="widget_gameday_wide">Spiel (breit)</string>
+    <string name="widget_gameday_wide_desc">Spieltag im Format 4 × 2 mit grossen Logos.</string>
+    <string name="widget_next_wide">Nächstes Spiel (breit)</string>
+    <string name="widget_next_wide_desc">Nächstes Spiel im Format 4 × 2 mit grossen Logos und Countdown.</string>
+    <string name="widget_live_wide">Live (breit)</string>
+    <string name="widget_live_wide_desc">Live-Stand im Format 4 × 2 mit grossen Logos und letztem Ereignis.</string>
+    <string name="widget_last_wide">Letztes Spiel (breit)</string>
+    <string name="widget_last_wide_desc">Resultat des letzten Spiels im Format 4 × 2.</string>
+    <string name="widget_standings_wide">Tabelle (breit)</string>
+    <string name="widget_standings_wide_desc">Rang, Punkte und Form deines Teams neben dem Tabellenausschnitt.</string>
 </resources>

@@ -79,12 +79,8 @@ class WidgetConfigActivity : ComponentActivity() {
             runCatching {
                 val glanceId = GlanceAppWidgetManager(this@WidgetConfigActivity).getGlanceIdBy(appWidgetId)
                 val info = AppWidgetManager.getInstance(this@WidgetConfigActivity).getAppWidgetInfo(appWidgetId)
-                val type = when (info?.provider?.className?.substringAfterLast('.')) {
-                    "NextGameWidgetReceiver" -> "next-game"; "LiveWidgetReceiver" -> "live"; "LastGameWidgetReceiver" -> "last-game"
-                    "StandingsWidgetReceiver" -> "standings"; "ScheduleWidgetReceiver" -> "next-games"; "DashboardWidgetReceiver" -> "dashboard"
-                    else -> "gameday"
-                }
-                HockeyWidget(type).update(this@WidgetConfigActivity, glanceId)
+                val receiver = Class.forName(info.provider.className).getDeclaredConstructor().newInstance() as androidx.glance.appwidget.GlanceAppWidgetReceiver
+                receiver.glanceAppWidget.update(this@WidgetConfigActivity, glanceId)
             }
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
             finish()
