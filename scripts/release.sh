@@ -19,5 +19,8 @@ git tag -a "$TAG" -m "Hockey $NAME ($CODE)"
 git push origin HEAD "$TAG"
 
 [ -n "$NOTES" ] || NOTES="Hockey $NAME, Build $CODE. Installation: APK herunterladen und öffnen. Bestehende Installationen aktualisieren sich über Mehr → App-Update."
-gh release create "$TAG" "$APK" -R "$REPO" --title "Hockey $NAME ($CODE)" --notes "$NOTES"
+# App-Icon als icon.png mitliefern, damit die Download-Seite (repohub) es anzeigt.
+ICON="$(mktemp -d)/icon.png"
+cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png "$ICON"
+gh release create "$TAG" "$APK" "$ICON" -R "$REPO" --title "Hockey $NAME ($CODE)" --notes "$NOTES"
 echo "Release $TAG veröffentlicht."
