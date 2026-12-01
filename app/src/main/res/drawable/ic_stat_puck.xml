@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome status bar icon: a hockey puck -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,5C6.5,5 3,6.8 3,9v6c0,2.2 3.5,4 9,4s9,-1.8 9,-4V9C21,6.8 17.5,5 12,5zM12,7c4.6,0 7,1.4 7,2s-2.4,2 -7,2 -7,-1.4 -7,-2 2.4,-2 7,-2z" />
+</vector>

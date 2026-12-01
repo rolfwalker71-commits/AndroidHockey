@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hockey</string>
+    <string name="widget_gameday">Spiel</string>
+    <string name="widget_gameday_desc">Spieltag: nächstes Spiel, Live-Stand oder Resultat.</string>
+    <string name="widget_next">Nächstes Spiel</string>
+    <string name="widget_next_desc">Gegner, Anspielzeit und Countdown des nächsten Spiels.</string>
+    <string name="widget_live">Live</string>
+    <string name="widget_live_desc">Live-Stand mit Schüssen, Dritteln und letztem Ereignis.</string>
+    <string name="widget_last">Letztes Spiel</string>
+    <string name="widget_last_desc">Resultat des letzten Spiels.</string>
+    <string name="widget_standings">Tabelle</string>
+    <string name="widget_standings_desc">National-League-Tabelle mit deinem Team in der Mitte.</string>
+    <string name="widget_schedule">Spielplan</string>
+    <string name="widget_schedule_desc">Die nächsten Spiele eines Teams.</string>
+    <string name="widget_dashboard">Übersicht</string>
+    <string name="widget_dashboard_desc">Rang, Form, nächstes und letztes Spiel auf einen Blick.</string>
+</resources>
