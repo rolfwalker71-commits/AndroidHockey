@@ -21,7 +21,7 @@ android {
         applicationId = "ch.rolfwalker.hockey"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2026120103
+        versionCode = 2026120501
         versionName = "1.1"
         buildConfigField("String", "API_BASE_URL", "\"https://hockeyapp.rolfwalker.ch\"")
         // In-app update: latest GitHub release of this repository (must be public)
