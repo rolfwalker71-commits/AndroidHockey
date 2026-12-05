@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification channels refer to the sounds by name, keep them through resource shrinking. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/goal_horn,@raw/goal_siren,@raw/goal_fanfare" />

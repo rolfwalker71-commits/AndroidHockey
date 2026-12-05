@@ -266,7 +266,7 @@ object Tracker {
                     tags.takeIf { it.isNotEmpty() }?.joinToString(", "),
                     Fmt.splitGameTime(e.timeSeconds)?.let { (p, c) -> "${Fmt.periodLabel(p)} $c" } ?: e.time,
                 ).joinToString(" · ")
-                once("goal-${e.id}") { Notifier.alert(ctx, "${g.id}-goal-${e.id}", Notifier.CH_GOALS, title, body, g.id, scorer.id) }
+                once("goal-${e.id}") { Notifier.alert(ctx, "${g.id}-goal-${e.id}", if (s == forSub) GoalSound.channel(ctx) else Notifier.CH_GOALS_AGAINST, title, body, g.id, scorer.id) }
             }
             EventType.PERIOD_END -> {
                 val p = e.period ?: return
@@ -282,7 +282,7 @@ object Tracker {
 
     /** Local test notification (there is no server push on Android). */
     fun sendTest(ctx: Context) {
-        Notifier.alert(ctx, "test-${System.currentTimeMillis()}", Notifier.CH_GOALS, "Testbenachrichtigung", "So sieht eine Tor-Meldung aus. Benachrichtigungen funktionieren.", "test", Prefs.favoriteTeamId)
+        Notifier.alert(ctx, "test-${System.currentTimeMillis()}", GoalSound.channel(ctx), "Testbenachrichtigung", "So sieht eine Tor-Meldung aus. Benachrichtigungen funktionieren.", "test", Prefs.favoriteTeamId)
     }
 }
 

@@ -24,7 +24,7 @@ import ch.rolfwalker.hockey.ui.MainActivity
 
 /** Notification channels and builders (alerts + Android 16 "Live Updates", the counterpart of Live Activities). */
 object Notifier {
-    const val CH_GOALS = "goals"
+    const val CH_GOALS_AGAINST = "goals" // id kept from earlier versions
     const val CH_GAME = "game"
     const val CH_LIVE = "live"
     const val CH_SERVICE = "service"
@@ -33,12 +33,13 @@ object Notifier {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_GOALS, "Tore", NotificationManager.IMPORTANCE_HIGH).apply { description = "Tore und Gegentore deiner Teams" },
+                NotificationChannel(CH_GOALS_AGAINST, "Gegentore", NotificationManager.IMPORTANCE_HIGH).apply { description = "Gegentore deiner Teams" },
                 NotificationChannel(CH_GAME, "Spielverlauf", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Spielbeginn, Drittelende, Spielende, Aufstellungen" },
                 NotificationChannel(CH_LIVE, "Live-Stand", NotificationManager.IMPORTANCE_LOW).apply { description = "Laufender Spielstand in der Statusleiste und auf dem Sperrbildschirm"; setShowBadge(false) },
                 NotificationChannel(CH_SERVICE, "Live-Verfolgung", NotificationManager.IMPORTANCE_MIN).apply { description = "Hinweis, solange die App ein Spiel verfolgt"; setShowBadge(false) },
             ),
         )
+        GoalSound.channel(ctx)
     }
 
     fun allowed(ctx: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -61,7 +62,7 @@ object Notifier {
             .setContentIntent(openGameIntent(ctx, gameId, tab))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
-            .setPriority(if (channel == CH_GOALS) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(if (channel == CH_GAME) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
             .setGroup("game-$gameId")
             .build()
         runCatching { NotificationManagerCompat.from(ctx).notify(key.hashCode(), n) }

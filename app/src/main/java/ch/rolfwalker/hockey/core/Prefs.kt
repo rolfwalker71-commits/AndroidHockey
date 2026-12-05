@@ -43,6 +43,15 @@ object Prefs {
         get() = sp.getBoolean("notify-enabled", false)
         set(v) = sp.edit().putBoolean("notify-enabled", v).apply()
 
+    /** Sound for goals of the followed team, see GoalSound. */
+    var goalSound: String
+        get() = sp.getString("goal-sound", "horn") ?: "horn"
+        set(v) = sp.edit().putString("goal-sound", v).apply()
+
+    var goalSoundUri: String?
+        get() = sp.getString("goal-sound-uri", null)
+        set(v) = sp.edit().putString("goal-sound-uri", v).apply()
+
     var subscriptions: List<TeamSubscription>
         get() = sp.getString("push-subscriptions", null)?.let { runCatching { ApiJson.decodeFromString(ListSerializer(TeamSubscription.serializer()), it) }.getOrNull() } ?: emptyList()
         set(v) = sp.edit().putString("push-subscriptions", ApiJson.encodeToString(ListSerializer(TeamSubscription.serializer()), v)).apply()

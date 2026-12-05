@@ -66,6 +66,15 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".widget.AutoRefreshReceiver" android:exported="false" />
+        <receiver android:name=".widget.AutoWidgetReceiver" android:exported="true" android:label="@string/widget_auto">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_auto" />
+        </receiver>
+        <receiver android:name=".widget.AutoWideWidgetReceiver" android:exported="true" android:label="@string/widget_auto_wide">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_auto_wide" />
+        </receiver>
         <receiver android:name=".widget.GamedayWidgetReceiver" android:exported="true" android:label="@string/widget_gameday">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_gameday" />

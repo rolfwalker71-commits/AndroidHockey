@@ -25,4 +25,8 @@
     <string name="widget_last_wide_desc">Resultat des letzten Spiels im Format 4 × 2.</string>
     <string name="widget_standings_wide">Tabelle (breit)</string>
     <string name="widget_standings_wide_desc">Rang, Punkte und Form deines Teams neben dem Tabellenausschnitt.</string>
+    <string name="widget_auto">Automatisch</string>
+    <string name="widget_auto_desc">Wechselt selbst: letzte Spiele, nächstes Spiel, Live-Stand und Resultat.</string>
+    <string name="widget_auto_wide">Automatisch (breit)</string>
+    <string name="widget_auto_wide_desc">Wechselt selbst: letzte Spiele, nächstes Spiel, Live-Stand und Resultat, mit grossen Logos.</string>
 </resources>

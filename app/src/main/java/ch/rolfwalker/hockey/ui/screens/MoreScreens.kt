@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -39,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +60,7 @@ import ch.rolfwalker.hockey.core.AppState
 import ch.rolfwalker.hockey.core.DeviceInfo
 import ch.rolfwalker.hockey.core.Fmt
 import ch.rolfwalker.hockey.core.NotificationPrefs
+import ch.rolfwalker.hockey.notify.GoalSound
 import ch.rolfwalker.hockey.core.Prefs
 import ch.rolfwalker.hockey.core.TeamSubscription
 import ch.rolfwalker.hockey.core.rememberResource
@@ -184,6 +187,56 @@ fun DevicesScreen() {
     }
 }
 
+@Composable
+private fun GoalSoundCard() {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var label by remember { mutableStateOf(GoalSound.label(ctx)) }
+    DisposableEffect(Unit) { onDispose { GoalSound.stop() } }
+
+    fun choose(key: String, uri: Uri? = null) {
+        if (uri != null) Prefs.goalSoundUri = uri.toString()
+        Prefs.goalSound = key
+        GoalSound.channel(ctx)
+        label = GoalSound.label(ctx)
+        GoalSound.play(ctx)
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        @Suppress("DEPRECATION")
+        val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        if (uri != null) choose(GoalSound.CUSTOM, uri)
+    }
+
+    Card {
+        Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ton bei Toren deines Teams", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = Tok.accent, maxLines = 1)
+                    Icon(Icons.Filled.UnfoldMore, null, tint = Tok.accent)
+                }
+                DropdownMenu(open, { open = false }) {
+                    GoalSound.options.forEach { (key, name) ->
+                        DropdownMenuItem({ Text(name) }, {
+                            open = false
+                            if (key != GoalSound.CUSTOM) choose(key) else picker.launch(
+                                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION or RingtoneManager.TYPE_ALARM)
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false)
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Prefs.goalSoundUri?.let(Uri::parse)),
+                            )
+                        })
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = { GoalSound.play(ctx) }) { Text("Anhören") }
+        Caption("Gegentore melden sich mit dem Standardton. «Nicht stören» und Lautlos gelten auch für den Toralarm.", Modifier.padding(top = 8.dp))
+    }
+}
+
 private val prefRows: List<Pair<String, (NotificationPrefs) -> Boolean>> = listOf(
     "30 Min. vor Spielbeginn" to { it.gameSoon }, "Spielbeginn" to { it.gameStart }, "Tor für das Team" to { it.goalFor },
     "Gegentor" to { it.goalAgainst }, "Drittelende" to { it.periodEnd }, "Spielende" to { it.gameEnd },
@@ -269,6 +322,8 @@ fun NotificationsScreen() {
                     }
                 }
             }
+            SectionTitle("Tor-Ton")
+            GoalSoundCard()
             SectionTitle("Zuverlässigkeit")
             Card {
                 Caption("Android-Apps ohne Server-Push verfolgen Spiele selbst: Ein Wecker startet die Live-Verfolgung 35 Minuten vor Anpfiff. Damit das auch bei Akkusparen klappt:")

@@ -35,7 +35,7 @@ class DebugReceiver : BroadcastReceiver() {
                 Logos.get(g.homeTeamId); Logos.get(g.awayTeamId)
                 val d = real.copy(game = g, events = goals)
                 Notifier.postLive(context, d, g.homeTeamId)
-                Notifier.alert(context, "debug-goal", Notifier.CH_GOALS, "Tor für ${g.home.abbreviation}! ${g.home.abbreviation} 2:1 ${g.away.abbreviation}", "Kneubuehler · Assists: Bürgler · 2. Drittel 11:40", id, g.homeTeamId)
+                Notifier.alert(context, "debug-goal", ch.rolfwalker.hockey.notify.GoalSound.channel(context), "Tor für ${g.home.abbreviation}! ${g.home.abbreviation} 2:1 ${g.away.abbreviation}", "Kneubuehler · Assists: Bürgler · 2. Drittel 11:40", id, g.homeTeamId)
             } finally {
                 pending.finish()
             }

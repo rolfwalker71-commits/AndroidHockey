@@ -48,13 +48,18 @@ import ch.rolfwalker.hockey.HockeyApp
 import ch.rolfwalker.hockey.core.Api
 import ch.rolfwalker.hockey.core.ApiJson
 import ch.rolfwalker.hockey.core.Fmt
+import ch.rolfwalker.hockey.core.Game
+import ch.rolfwalker.hockey.core.GameResult
 import ch.rolfwalker.hockey.core.Logos
 import ch.rolfwalker.hockey.core.Prefs
 import ch.rolfwalker.hockey.core.Status
 import ch.rolfwalker.hockey.core.WGame
 import ch.rolfwalker.hockey.core.WGameRow
+import ch.rolfwalker.hockey.core.WTeam
 import ch.rolfwalker.hockey.core.WidgetVM
 import ch.rolfwalker.hockey.ui.MainActivity
+import kotlinx.serialization.builtins.ListSerializer
+import java.time.Instant
 
 // ---------------------------------------------------------------- receivers (one per widget kind, like the iOS widget bundle)
 
@@ -72,6 +77,9 @@ class NextGameWideWidget : HockeyWidget("next-game", wideLayout = true)
 class LiveWideWidget : HockeyWidget("live", wideLayout = true)
 class LastGameWideWidget : HockeyWidget("last-game", wideLayout = true)
 class StandingsWideWidget : HockeyWidget("standings", wideLayout = true)
+// switches between recent results, next game, live and result by itself
+class AutoWidget : HockeyWidget("auto")
+class AutoWideWidget : HockeyWidget("auto", wideLayout = true)
 
 class GamedayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = GamedayWidget() }
 class NextGameWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NextGameWidget() }
@@ -85,15 +93,22 @@ class NextGameWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glan
 class LiveWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LiveWideWidget() }
 class LastGameWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LastGameWideWidget() }
 class StandingsWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StandingsWideWidget() }
+class AutoWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = AutoWidget() }
+class AutoWideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = AutoWideWidget() }
 
 object Widgets {
     private fun all(): List<HockeyWidget> = listOf(
         GamedayWidget(), NextGameWidget(), LiveWidget(), LastGameWidget(), StandingsWidget(), ScheduleWidget(), DashboardWidget(),
         GamedayWideWidget(), NextGameWideWidget(), LiveWideWidget(), LastGameWideWidget(), StandingsWideWidget(),
+        AutoWidget(), AutoWideWidget(),
     )
 
     suspend fun updateAll(ctx: Context) {
         all().forEach { runCatching { it.updateAll(ctx) } }
+    }
+
+    suspend fun updateAuto(ctx: Context) {
+        listOf(AutoWidget(), AutoWideWidget()).forEach { runCatching { it.updateAll(ctx) } }
     }
 
     fun teamKey(appWidgetId: Int) = "widget-team-$appWidgetId"
@@ -124,11 +139,29 @@ open class HockeyWidget(private val type: String, private val wideLayout: Boolea
         HockeyApp.ensureInit(context)
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val teamId = Widgets.teamFor(appWidgetId)
-        val cacheKey = "widget-vm-$teamId-$type"
         val loggedIn = Prefs.deviceToken != null
-        val vm: WidgetVM? = if (!loggedIn) null else runCatching { Api.widget(teamId, type) }
-            .onSuccess { Prefs.putString(cacheKey, ApiJson.encodeToString(WidgetVM.serializer(), it)) }
-            .getOrNull() ?: Prefs.getString(cacheKey)?.let { runCatching { ApiJson.decodeFromString(WidgetVM.serializer(), it) }.getOrNull() }
+        var recent = false
+        val vm: WidgetVM? = when {
+            !loggedIn -> null
+            type != "auto" -> load(teamId, type)
+            else -> {
+                val next = load(teamId, "next-game")
+                val last = load(teamId, "last-game")
+                if (next == null || last == null) null else {
+                    val now = Instant.now()
+                    val phase = Auto.decide(now, next.game, last.game)
+                    Auto.schedule(context, appWidgetId, Auto.nextCheck(now, phase, next.game, last.game))
+                    when (phase) {
+                        AutoPhase.LIVE, AutoPhase.NEXT -> next
+                        AutoPhase.RESULT -> last
+                        AutoPhase.RECENT -> {
+                            recent = true
+                            next.copy(games = recentGames(teamId))
+                        }
+                    }
+                }
+            }
+        }
         // logos as bitmaps (widgets cannot load remote images)
         val logoIds = buildSet {
             add(teamId)
@@ -138,19 +171,49 @@ open class HockeyWidget(private val type: String, private val wideLayout: Boolea
         }
         val logos = logoIds.associateWith { Logos.get(it) }
 
-        val smallGameCard = !wideLayout && type in setOf("gameday", "next-game", "live", "last-game")
+        val smallGameCard = !wideLayout && type in setOf("gameday", "next-game", "live", "last-game", "auto")
         provideContent {
             val padding = if (smallGameCard && LocalSize.current.height < 160.dp) 8.dp else 12.dp
             Box(
                 GlanceModifier.fillMaxSize().background(WC.bg).cornerRadius(20.dp).padding(padding)
-                    .clickable(actionStartActivity(openIntent(context, vm?.game?.id))),
+                    .clickable(actionStartActivity(openIntent(context, vm?.game?.id?.takeUnless { recent }))),
             ) {
                 when {
                     !loggedIn -> Message("Hockey", "In der App anmelden, um das Widget zu sehen.")
                     vm == null -> Message("Hockey", "Keine Verbindung. Wird automatisch aktualisiert.")
+                    recent -> Recent(vm, logos, wideLayout)
                     else -> Content(vm, logos)
                 }
             }
+        }
+    }
+
+    /** Fresh view model, or the last good one when offline. */
+    private suspend fun load(teamId: String, type: String): WidgetVM? {
+        val key = "widget-vm-$teamId-$type"
+        return runCatching { Api.widget(teamId, type) }
+            .onSuccess { Prefs.putString(key, ApiJson.encodeToString(WidgetVM.serializer(), it)) }
+            .getOrNull() ?: Prefs.getString(key)?.let { runCatching { ApiJson.decodeFromString(WidgetVM.serializer(), it) }.getOrNull() }
+    }
+
+    /** Latest finished games, newest first. */
+    private suspend fun recentGames(teamId: String): List<WGameRow> {
+        val key = "widget-recent-$teamId"
+        val serializer = ListSerializer(Game.serializer())
+        val games = runCatching { Api.fetch("api/games/previous", serializer, mapOf("team" to teamId, "limit" to "4")) }
+            .onSuccess { Prefs.putString(key, ApiJson.encodeToString(serializer, it)) }
+            .getOrNull() ?: Prefs.getString(key)?.let { runCatching { ApiJson.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
+        return games.sortedByDescending { it.date }.map { g ->
+            val home = g.isHome(teamId)
+            val opp = g.opponent(teamId)
+            val my = if (home) g.homeScore else g.awayScore
+            val their = if (home) g.awayScore else g.homeScore
+            WGameRow(
+                id = g.id, date = g.date, time = g.time, isHome = home,
+                opp = WTeam(id = opp.id, abbr = opp.abbreviation, name = opp.name),
+                score = if (my != null && their != null) "$my:$their" else null,
+                result = GameResult.code(g, teamId), status = g.status,
+            )
         }
     }
 
@@ -389,6 +452,45 @@ private fun DashboardSmall(vm: WidgetVM, logos: Map<String, Bitmap?>) {
                 Spacer(GlanceModifier.defaultWeight()); LogoImg(logos[g.away.id], 20)
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------- "Automatisch" between games: the last results
+
+@Composable
+private fun Recent(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean) {
+    val size = LocalSize.current
+    val tight = size.height < 180.dp
+    val rows = vm.games.take(if (tight) 3 else 4)
+    val logo = if (size.height < 160.dp) 22 else if (tight) 26 else 30
+    val next = vm.game?.let { "${Fmt.dateShort(it.date)}${it.time?.let { t -> ", $t" } ?: ""}" }
+    Column(GlanceModifier.fillMaxSize()) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            LogoImg(logos[vm.team.id], logo)
+            Spacer(GlanceModifier.width(6.dp))
+            T(if (wide) "Letzte Spiele" else "Resultate", if (tight) 14.sp else 17.sp, bold = true)
+            if (wide) {
+                Spacer(GlanceModifier.defaultWeight())
+                next?.let { T("Nächstes: $it", 12.sp, WC.accent) }
+            }
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        if (rows.isEmpty()) T("Noch kein Spiel gespielt.", 12.sp, WC.fg2)
+        rows.forEach { r ->
+            val win = r.result?.let { GameResult.isWin(it) }
+            Row(GlanceModifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (wide) T(Fmt.dateShort(r.date), 12.sp, WC.fg2, modifier = GlanceModifier.width(76.dp))
+                LogoImg(logos[r.opp.id], logo)
+                Spacer(GlanceModifier.width(6.dp))
+                T((if (r.isHome) "" else "@ ") + (if (wide) r.opp.name else r.opp.abbr), if (tight) 12.sp else 14.sp, modifier = GlanceModifier.defaultWeight())
+                T(
+                    r.score ?: "–", if (tight) 14.sp else 17.sp, if (win == true) WC.win else if (win == false) WC.loss else WC.fg,
+                    bold = true, align = TextAlign.End, modifier = GlanceModifier.width(44.dp),
+                )
+            }
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        if (!wide) next?.let { T("Nächstes: $it", 11.sp, WC.accent, align = TextAlign.Center, modifier = GlanceModifier.fillMaxWidth()) }
     }
 }
 
