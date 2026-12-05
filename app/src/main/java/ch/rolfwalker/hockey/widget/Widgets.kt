@@ -138,9 +138,11 @@ open class HockeyWidget(private val type: String, private val wideLayout: Boolea
         }
         val logos = logoIds.associateWith { Logos.get(it) }
 
+        val smallGameCard = !wideLayout && type in setOf("gameday", "next-game", "live", "last-game")
         provideContent {
+            val padding = if (smallGameCard && LocalSize.current.height < 160.dp) 8.dp else 12.dp
             Box(
-                GlanceModifier.fillMaxSize().background(WC.bg).cornerRadius(20.dp).padding(12.dp)
+                GlanceModifier.fillMaxSize().background(WC.bg).cornerRadius(20.dp).padding(padding)
                     .clickable(actionStartActivity(openIntent(context, vm?.game?.id))),
             ) {
                 when {
@@ -167,7 +169,7 @@ open class HockeyWidget(private val type: String, private val wideLayout: Boolea
             type == "next-games" -> Schedule(vm, logos, wide)
             type == "dashboard" -> Dashboard(vm, logos, wide, large)
             wideLayout -> GameCardWide(vm, logos)
-            else -> GameCard(vm, logos, wide, large)
+            else -> GameCard(vm, logos)
         }
     }
 }
@@ -208,7 +210,22 @@ private fun statusLine(g: WGame): Pair<String, Boolean> = when (g.status) {
 }
 
 @Composable
-private fun GameCard(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean, large: Boolean) {
+private fun CardTitle(g: WGame, live: Boolean, size: TextUnit) {
+    if (live) Box(GlanceModifier.background(WC.live).cornerRadius(14.dp).padding(horizontal = 10.dp, vertical = 2.dp)) {
+        T(if (g.status == Status.INTERMISSION) "PAUSE" else "LIVE", (size.value - 3).sp, WC.white, bold = true)
+    }
+    else T(if (g.status == Status.FINISHED) "Resultat" else "Nächstes Spiel", size, bold = true)
+}
+
+private fun periodsLine(g: WGame) = g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
+
+private fun goalLine(g: WGame) = g.lastEvent?.let { e ->
+    val what = if (e.type == "goal") "Tor ${e.team ?: ""}" else if (e.type == "penalty") "Strafe ${e.team ?: ""}" else e.type
+    listOfNotNull(what, e.player, e.time).joinToString(" · ")
+}
+
+@Composable
+private fun GameCard(vm: WidgetVM, logos: Map<String, Bitmap?>) {
     val g = vm.game
     if (g == null) {
         Message(vm.team.abbr, when (vm.type) { "live" -> "Gerade kein Live-Spiel."; "last-game" -> "Noch kein Spiel gespielt."; else -> "Keine kommenden Spiele." })
@@ -216,43 +233,35 @@ private fun GameCard(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean, l
     }
     val (status, live) = statusLine(g)
     val started = g.status == Status.LIVE || g.status == Status.INTERMISSION || g.status == Status.FINISHED
-    val logo = if (wide) 44 else 32
-    Column(GlanceModifier.fillMaxSize()) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (live) Pill(if (g.status == Status.INTERMISSION) "PAUSE" else "LIVE", WC.live) else T(if (g.status == Status.FINISHED) "Resultat" else "Nächstes Spiel", 11.sp, WC.fg2)
-            Spacer(GlanceModifier.defaultWeight())
-            T(status, 11.sp, if (live) WC.live else WC.fg2, bold = live)
-        }
+    val size = LocalSize.current
+    val tight = size.height < 190.dp
+    val mini = size.height < 160.dp // 2 × 2 on small screens
+    // as large as two logos side by side and the text rows allow
+    val logo = if (mini) 42 else minOf((size.width.value.toInt() - 24) / 2 - 4, size.height.value.toInt() - 148).coerceIn(40, 88)
+    Column(GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        CardTitle(g, live, if (mini) 14.sp else if (tight) 15.sp else 18.sp)
         Spacer(GlanceModifier.defaultWeight())
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                LogoImg(logos[g.home.id], logo)
-                T(g.home.abbr, 12.sp, bold = true)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (started && g.home.score != null && g.away.score != null) T("${g.home.score}:${g.away.score}", if (wide) 34.sp else 26.sp, if (live) WC.live else WC.fg, bold = true)
-                else T(g.time ?: "vs", if (wide) 22.sp else 18.sp, bold = true)
-                if (started && g.home.shots != null && g.away.shots != null && wide) T("Schüsse ${g.home.shots}:${g.away.shots}", 10.sp, WC.fg2)
-            }
-            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                LogoImg(logos[g.away.id], logo)
-                T(g.away.abbr, 12.sp, bold = true)
+            listOf(g.home, g.away).forEach { side ->
+                Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    LogoImg(logos[side.id], logo)
+                    T(side.abbr, if (mini) 12.sp else if (tight) 14.sp else 17.sp, bold = true)
+                }
             }
         }
         Spacer(GlanceModifier.defaultWeight())
-        val footer = when {
-            live -> g.lastEvent?.let { e ->
-                val what = if (e.type == "goal") "Tor ${e.team ?: ""}" else if (e.type == "penalty") "Strafe ${e.team ?: ""}" else e.type
-                listOfNotNull(what, e.player, e.score, e.time).joinToString(" · ")
-            } ?: g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
-            g.status == Status.FINISHED -> g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
-            else -> Fmt.parseISO(g.startAt)?.let { Fmt.countdownCoarse(it) }?.let { c -> if (wide) "$c · ${if (g.isHome) "Heim" else "Auswärts"}" else c }
+        if (started && g.home.score != null && g.away.score != null) T("${g.home.score}:${g.away.score}", if (mini) 22.sp else if (tight) 28.sp else 36.sp, if (live) WC.live else WC.fg, bold = true)
+        else T(g.time ?: "vs", if (mini) 20.sp else if (tight) 24.sp else 30.sp, bold = true)
+        val off = g.status == Status.POSTPONED || g.status == Status.CANCELLED
+        val first = if (live || off) status else if (g.status == Status.FINISHED) periodsLine(g) else Fmt.dateShort(g.date)
+        val second = when {
+            off -> Fmt.dateShort(g.date)
+            g.status == Status.FINISHED -> Fmt.dateShort(g.date) + Fmt.decisionSuffix(g.decision)
+            live -> null
+            else -> Fmt.parseISO(g.startAt)?.let { Fmt.countdownCoarse(it) }
         }
-        footer?.let { T(it, 11.sp, if (!started) WC.accent else WC.fg2, align = TextAlign.Center, modifier = GlanceModifier.fillMaxWidth(), maxLines = if (large) 2 else 1) }
-        if (large) {
-            g.arena?.let { T(it, 10.sp, WC.fg2, align = TextAlign.Center, modifier = GlanceModifier.fillMaxWidth()) }
-            if (vm.form.isNotEmpty()) { Spacer(GlanceModifier.height(6.dp)); Form(vm.form) }
-        }
+        first?.let { T(it, if (mini) 11.sp else 12.sp, if (live) WC.live else WC.fg2, bold = live) }
+        if (!tight) second?.let { T(it, 12.sp, if (started || off) WC.fg2 else WC.accent) }
     }
 }
 
@@ -386,12 +395,10 @@ private fun DashboardSmall(vm: WidgetVM, logos: Map<String, Bitmap?>) {
 // ---------------------------------------------------------------- 4 × 2 layouts (large logos, everything side by side)
 
 @Composable
-private fun TeamColumn(side: ch.rolfwalker.hockey.core.WSide, bmp: Bitmap?, modifier: GlanceModifier) {
+private fun TeamColumn(side: ch.rolfwalker.hockey.core.WSide, bmp: Bitmap?, logo: Int, modifier: GlanceModifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-        LogoImg(bmp, 64)
-        Spacer(GlanceModifier.height(4.dp))
-        T(side.abbr, 14.sp, bold = true, align = TextAlign.Center)
-        T(side.name, 10.sp, WC.fg2, align = TextAlign.Center)
+        LogoImg(bmp, logo)
+        T(side.abbr, if (logo < 72) 16.sp else 22.sp, bold = true, align = TextAlign.Center)
     }
 }
 
@@ -400,37 +407,49 @@ private fun GameCardWide(vm: WidgetVM, logos: Map<String, Bitmap?>) {
     val g = vm.game
     if (g == null) {
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            LogoImg(logos[vm.team.id], 60)
-            Spacer(GlanceModifier.width(14.dp))
+            LogoImg(logos[vm.team.id], 96)
+            Spacer(GlanceModifier.width(16.dp))
             Column(GlanceModifier.defaultWeight()) {
-                T(vm.team.name, 14.sp, bold = true)
-                T(when (vm.type) { "live" -> "Gerade kein Live-Spiel."; "last-game" -> "Noch kein Spiel gespielt."; else -> "Keine kommenden Spiele." }, 11.sp, WC.fg2, maxLines = 2)
+                T(vm.team.name, 18.sp, bold = true, maxLines = 2)
+                T(when (vm.type) { "live" -> "Gerade kein Live-Spiel."; "last-game" -> "Noch kein Spiel gespielt."; else -> "Keine kommenden Spiele." }, 13.sp, WC.fg2, maxLines = 2)
             }
         }
         return
     }
     val (status, live) = statusLine(g)
     val started = g.status == Status.LIVE || g.status == Status.INTERMISSION || g.status == Status.FINISHED
-    val footer = when {
-        live -> g.lastEvent?.let { e ->
-            val what = if (e.type == "goal") "Tor ${e.team ?: ""}" else if (e.type == "penalty") "Strafe ${e.team ?: ""}" else e.type
-            listOfNotNull(what, e.player, e.time).joinToString(" · ")
-        } ?: g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
-        g.status == Status.FINISHED -> g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
-        else -> Fmt.parseISO(g.startAt)?.let { Fmt.countdownCoarse(it) }
-    }
-    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        TeamColumn(g.home, logos[g.home.id], GlanceModifier.defaultWeight())
-        Column(GlanceModifier.width(124.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-            if (live) Pill(if (g.status == Status.INTERMISSION) "PAUSE" else "LIVE", WC.live)
-            else T(if (g.status == Status.FINISHED) "Resultat" else Fmt.dateShort(g.date), 11.sp, WC.fg2, align = TextAlign.Center)
-            Spacer(GlanceModifier.height(2.dp))
-            if (started && g.home.score != null && g.away.score != null) T("${g.home.score}:${g.away.score}", 34.sp, if (live) WC.live else WC.fg, bold = true, align = TextAlign.Center)
-            else T(g.time ?: "vs", 28.sp, bold = true, align = TextAlign.Center)
-            T(if (live) status else if (g.status == Status.FINISHED) status + (g.home.shots?.let { " · Schüsse $it:${g.away.shots ?: "–"}" } ?: "") else if (g.isHome) "Heimspiel" else "Auswärtsspiel", 10.sp, if (live) WC.live else WC.fg2, align = TextAlign.Center)
-            if (!footer.isNullOrBlank()) T(footer, 10.sp, if (!started) WC.accent else WC.fg2, align = TextAlign.Center, maxLines = 2)
+    val size = LocalSize.current
+    val tight = size.height < 180.dp
+    val textRows = if (!tight) 100 else if (live) 88 else 74
+    val logo = minOf((size.width.value.toInt() - 24 - 124) / 2, size.height.value.toInt() - textRows).coerceIn(48, 104)
+    Column(GlanceModifier.fillMaxSize()) {
+        Row(GlanceModifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            CardTitle(g, live, if (tight) 16.sp else 20.sp)
+            Spacer(GlanceModifier.defaultWeight())
+            val right = when (g.status) {
+                Status.POSTPONED, Status.CANCELLED -> status
+                Status.FINISHED -> Fmt.dateShort(g.date) + Fmt.decisionSuffix(g.decision)
+                else -> if (live) status else Fmt.dateShort(g.date)
+            }
+            T(right, if (tight) 13.sp else 16.sp, if (live) WC.live else WC.fg2, bold = true)
         }
-        TeamColumn(g.away, logos[g.away.id], GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.defaultWeight())
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TeamColumn(g.home, logos[g.home.id], logo, GlanceModifier.defaultWeight())
+            Column(GlanceModifier.width(124.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (started && g.home.score != null && g.away.score != null) T("${g.home.score}:${g.away.score}", if (tight) 36.sp else 46.sp, if (live) WC.live else WC.fg, bold = true, align = TextAlign.Center)
+                else T(g.time ?: "vs", if (tight) 30.sp else 38.sp, bold = true, align = TextAlign.Center)
+                val shots = g.home.shots?.let { "Schüsse $it:${g.away.shots ?: "–"}" }
+                val first = if (live) shots else if (g.status == Status.FINISHED) periodsLine(g) else if (g.isHome) "Heimspiel" else "Auswärtsspiel"
+                val off = g.status == Status.POSTPONED || g.status == Status.CANCELLED
+                val second = if (live || off) null else if (g.status == Status.FINISHED) shots else Fmt.parseISO(g.startAt)?.let { Fmt.countdownCoarse(it) }
+                first?.let { T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
+                second?.let { T(it, 12.sp, if (!started) WC.accent else WC.fg2, align = TextAlign.Center) }
+            }
+            TeamColumn(g.away, logos[g.away.id], logo, GlanceModifier.defaultWeight())
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        if (live) (goalLine(g) ?: periodsLine(g))?.let { T(it, 12.sp, WC.fg2, align = TextAlign.Center, modifier = GlanceModifier.fillMaxWidth()) }
     }
 }
 

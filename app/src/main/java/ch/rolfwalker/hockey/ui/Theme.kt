@@ -1,14 +1,20 @@
 package ch.rolfwalker.hockey.ui
 
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import ch.rolfwalker.hockey.core.TeamColor
 
 /** Design tokens (from src/app/globals.css, same as Tokens.swift). */
@@ -27,7 +33,8 @@ data class Tokens(
 ) {
     fun team(hex: String?, fallback: Color = accent) = Color(TeamColor.color(hex, dark, fallback.toArgbInt()))
     fun teamPair(home: String?, away: String?): Pair<Color, Color> {
-        val (h, a) = TeamColor.pair(home, away, dark, accent.toArgbInt(), fg3.toArgbInt())
+        // the neutral fallback is also used for text, fg3 is too faint for that on dark cards
+        val (h, a) = TeamColor.pair(home, away, dark, accent.toArgbInt(), (if (dark) fg2 else fg3).toArgbInt())
         return Color(h) to Color(a)
     }
 }
@@ -61,7 +68,19 @@ fun HockeyTheme(theme: String, content: @Composable () -> Unit) {
         primary = t.accent, background = t.background, surface = t.background, surfaceContainer = t.card,
         surfaceContainerLow = t.card, surfaceContainerHigh = Color(0xFFF6F8FC), onSurfaceVariant = t.fg2, error = t.loss,
     )
+    // status/navigation bar icons follow the app theme, not only the system theme
+    val activity = LocalContext.current as? ComponentActivity
+    DisposableEffect(activity, dark) {
+        activity?.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+        )
+        onDispose {}
+    }
     CompositionLocalProvider(LocalTok provides t) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme) {
+            // text outside a Surface/Scaffold (login, widget setup) would otherwise stay black
+            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }
