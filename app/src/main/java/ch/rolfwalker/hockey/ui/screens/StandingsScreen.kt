@@ -94,7 +94,7 @@ private fun CompactTable(rows: List<StandingRow>, fav: String) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${r.rank}", Modifier.width(24.dp), color = Tok.fg2, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-                Logo(r.team.logo, 36.dp)
+                Logo(r.team.logo, 44.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -131,7 +131,7 @@ private fun FullTable(rows: List<StandingRow>, fav: String) {
                 Row(Modifier.background(if (isFav) Tok.accent.copy(alpha = 0.12f) else Color.Transparent).clickable { nav.openTeam(r.teamId) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${r.rank}", Modifier.width(30.dp), color = Tok.fg2)
                     Row(Modifier.width(230.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Logo(r.team.logo, 32.dp); Spacer(Modifier.width(8.dp))
+                        Logo(r.team.logo, 38.dp); Spacer(Modifier.width(8.dp))
                         Text(r.team.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (isFav) FontWeight.Bold else FontWeight.Normal)
                     }
                     listOf("${r.gamesPlayed}", "${r.wins}", "${r.overtimeWins}", "${r.shootoutWins}", "${r.shootoutLosses}", "${r.overtimeLosses}", "${r.losses}", "${r.goalsFor}:${r.goalsAgainst}", "${r.goalDifference}", r.pointsPerGame?.let { Fmt.dec(it, 2) } ?: "–", "${r.points}")
