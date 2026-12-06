@@ -288,13 +288,37 @@ private fun CardTitle(g: WGame, live: Boolean, size: TextUnit) {
 
 private fun periodsLine(g: WGame) = g.periods?.joinToString(" · ") { "${it.getOrNull(0) ?: 0}:${it.getOrNull(1) ?: 0}" }
 
-private fun goalLine(g: WGame) = g.lastEvent?.let { e ->
-    val what = if (e.type == "goal") "Tor ${e.team ?: ""}" else if (e.type == "penalty") "Strafe ${e.team ?: ""}" else e.type
-    listOfNotNull(what, e.player, e.time).joinToString(" · ")
+/** The server sends the short period label ("2.", "OT", "SO"). */
+private fun periodName(short: String?): String? = when {
+    short.isNullOrBlank() -> null
+    short == "SO" -> "Penaltyschiessen"
+    short == "OT" -> "Verlängerung"
+    short.startsWith("OT") -> "${short.removePrefix("OT")}. Verlängerung"
+    short.endsWith(".") -> "$short Drittel"
+    else -> short
+}
+
+/** Readable text for the last event; null when the type has nothing sensible to say. */
+private fun goalLine(g: WGame): String? = g.lastEvent?.let { e ->
+    val team = e.team?.let { " $it" } ?: ""
+    when (e.type) {
+        "goal" -> listOfNotNull("Tor$team", e.player, e.time).joinToString(" · ")
+        "penalty" -> listOfNotNull("Strafe$team", e.player, e.time).joinToString(" · ")
+        "period_end" -> periodName(e.period)?.let { "$it beendet" } ?: "Drittel beendet"
+        "period_start" -> periodName(e.period)?.let { "$it gestartet" } ?: "Drittel gestartet"
+        "game_start" -> "Spiel gestartet"
+        "game_end" -> "Spiel beendet"
+        "video_review" -> "Videobeweis"
+        "goalie_change" -> listOfNotNull("Goalie-Wechsel$team", e.player).joinToString(" · ")
+        "timeout" -> "Timeout$team"
+        "shootout_attempt" -> listOfNotNull("Penaltyschiessen", e.player).joinToString(" · ")
+        else -> null
+    }
 }
 
 /**
- * Running game: big logos left and right, the score between them, scorer and period scores below.
+ * Running game. Wide: big logos left and right, the score between them. Small: the logos as large as in the
+ * "next game" card (two side by side), the score big below. Scorer and period scores at the bottom.
  * Sizes follow the widget size within tight limits (launcher heights are unreliable).
  */
 @Composable
@@ -303,44 +327,48 @@ private fun LiveCard(g: WGame, logos: Map<String, Bitmap?>, wide: Boolean) {
     val size = LocalSize.current
     val w = size.width.value.toInt()
     val h = size.height.value.toInt()
-    val tight = h < 170
-    val scoreW = if (wide) 116 else 60
-    val infoRows = if (wide || !tight) 2 else 1
-    val logo = minOf((w - 24 - scoreW) / 2, h - 56 - infoRows * 20 - 22).coerceIn(34, if (wide) 100 else 70)
-    val scoreSp = if (wide) (if (tight) 40 else 50) else if (logo < 44) 26 else 32
+    val tight = h < 190
+    val mini = h < 160
     val score = if (g.home.score != null && g.away.score != null) "${g.home.score}:${g.away.score}" else "0:0"
-    val event = goalLine(g)
+    val event = goalLine(g) ?: if (g.status == Status.INTERMISSION) "Pause" else if ((g.home.score ?: 0) + (g.away.score ?: 0) == 0) "Noch kein Tor" else "Spiel läuft"
+    val periods = periodsLine(g)?.let { "Drittel $it" }
+    val shots = g.home.shots?.let { "Schüsse $it:${g.away.shots ?: "–"}" }
     Column(GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CardTitle(g, true, if (wide) 18.sp else 14.sp)
+            CardTitle(g, true, if (wide) 18.sp else if (mini) 13.sp else 15.sp)
             Spacer(GlanceModifier.defaultWeight())
-            if (g.status != Status.INTERMISSION) T(status, if (wide) 15.sp else 12.sp, WC.live, bold = true)
+            if (g.status != Status.INTERMISSION) T(status, if (wide) 15.sp else if (mini) 11.sp else 13.sp, WC.live, bold = true)
         }
         Spacer(GlanceModifier.defaultWeight())
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                LogoImg(logos[g.home.id], logo)
-                T(g.home.abbr, if (wide) 18.sp else 13.sp, bold = true)
+        if (wide) {
+            val scoreW = 130
+            val logo = minOf((w - 24 - scoreW) / 2, h - (if (tight) 88 else 112)).coerceIn(48, 110)
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TeamColumn(g.home, logos[g.home.id], logo, GlanceModifier.defaultWeight())
+                Column(GlanceModifier.width(scoreW.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    T(score, if (tight) 46.sp else 56.sp, WC.live, bold = true, align = TextAlign.Center)
+                    shots?.let { T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
+                }
+                TeamColumn(g.away, logos[g.away.id], logo, GlanceModifier.defaultWeight())
             }
-            Column(GlanceModifier.width(scoreW.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                T(score, scoreSp.sp, WC.live, bold = true, align = TextAlign.Center)
-                if (wide) g.home.shots?.let { T("Schüsse $it:${g.away.shots ?: "–"}", 12.sp, WC.fg2, align = TextAlign.Center) }
+        } else {
+            val logo = if (mini) 40 else minOf((w - 24) / 2 - 4, h - (if (tight) 118 else 134)).coerceIn(40, 88)
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                listOf(g.home, g.away).forEach { side ->
+                    Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        LogoImg(logos[side.id], logo)
+                        T(side.abbr, if (mini) 12.sp else if (tight) 14.sp else 17.sp, bold = true)
+                    }
+                }
             }
-            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                LogoImg(logos[g.away.id], logo)
-                T(g.away.abbr, if (wide) 18.sp else 13.sp, bold = true)
-            }
+            Spacer(GlanceModifier.defaultWeight())
+            T(score, if (mini) 28.sp else if (tight) 38.sp else 46.sp, WC.live, bold = true)
         }
         Spacer(GlanceModifier.defaultWeight())
-        (event ?: if (g.status == Status.INTERMISSION) "Pause" else "Noch kein Tor")?.let {
-            Box(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(10.dp).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-                T(it, if (wide) 13.sp else 11.sp, bold = true, align = TextAlign.Center)
-            }
+        Box(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(10.dp).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+            T(event, if (wide) 13.sp else 11.sp, bold = true, align = TextAlign.Center)
         }
-        if (infoRows == 2) {
-            val second = periodsLine(g)?.let { "Drittel $it" } ?: if (!wide) g.home.shots?.let { "Schüsse $it:${g.away.shots ?: "–"}" } else null
-            second?.let { Spacer(GlanceModifier.height(2.dp)); T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
-        }
+        (periods ?: if (!wide) shots else null)?.takeIf { wide || !tight }?.let { Spacer(GlanceModifier.height(2.dp)); T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
     }
 }
 

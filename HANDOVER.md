@@ -1,13 +1,13 @@
 # androidHockey – Übergabe
 
-Stand: 06.12.2026 16:20
+Stand: 06.12.2026 16:33
 
 ## Ziel
 Native Android-App (Kotlin, Compose) zum Web-Backend «hockeyapp», Nachbau der iOS-App.
 Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befehle und Architektur stehen in `CLAUDE.md`.
 
-## Erledigter Stand (Version 1.1 / Build 2026120601)
-- Veröffentlichung: GitHub-Release `v1.1-2026120601` (APK, icon.png). Installierte Apps aktualisieren sich über Mehr → App-Update.
+## Erledigter Stand (Version 1.1 / Build 2026120602)
+- Veröffentlichung: GitHub-Release `v1.1-2026120602` (APK, icon.png). Installierte Apps aktualisieren sich über Mehr → App-Update.
 - **Tor-Ton** (`notify/GoalSound.kt`, Karte «Tor-Ton» in den Benachrichtigungen): Toralarm (Standard), Sirene,
   Fanfare, Standardton, Ton vom Handy, Stumm. Gegentore im Kanal `goals` mit Standardton.
   **Geprüft** im Emulator: Karte (Darkmode), Auswahl, Vorschau startet die Wiedergabe, Kanalwechsel,
@@ -19,6 +19,9 @@ Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befeh
 - **Live-Karte** (`LiveCard` in `widget/Widgets.kt`): grosse Logos, Stand in der Mitte, darunter Ereignis und Drittelresultate;
   gilt für alle Spiel-Widgets mit laufendem Spiel. **Geprüft** im Emulator (klein und breit, echtes Live-Spiel HCAP–FRI vom 06.12.2026).
   Das «Automatisch»-Widget schaltet ab Anpfiffzeit auf Live (`Auto.runningByClock`), **nicht geprüft** über einen echten Anpfiff.
+- **Live-Karte grösser** (Samsung-Rückmeldung): kleines Widget mit Logos wie «Nächstes Spiel» und grossem Resultat darunter,
+  breites Widget mit Logos bis 110 dp und Resultat in der Mitte. Ereignistexte lesbar auf Deutsch (`goalLine` in `widget/Widgets.kt`,
+  z. B. «1. Drittel beendet» statt `period_end`). Im Emulator geprüft; **Grössen auf dem Samsung nicht gesehen**.
 - **Tabelle:** Logos grösser (44 dp, im Emulator geprüft), Buchstaben in den Formpunkten zentriert (geprüft).
 - **Darkmode und grössere Widgets** (seit Build 2026120501): im Emulator geprüft.
 
