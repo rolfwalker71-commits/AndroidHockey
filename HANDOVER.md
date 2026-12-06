@@ -1,13 +1,13 @@
 # androidHockey – Übergabe
 
-Stand: 05.12.2026 09:35
+Stand: 06.12.2026 16:20
 
 ## Ziel
 Native Android-App (Kotlin, Compose) zum Web-Backend «hockeyapp», Nachbau der iOS-App.
 Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befehle und Architektur stehen in `CLAUDE.md`.
 
-## Erledigter Stand (Version 1.1 / Build 2026120502)
-- Veröffentlichung: GitHub-Release `v1.1-2026120502` (APK, icon.png). Installierte Apps aktualisieren sich über Mehr → App-Update.
+## Erledigter Stand (Version 1.1 / Build 2026120601)
+- Veröffentlichung: GitHub-Release `v1.1-2026120601` (APK, icon.png). Installierte Apps aktualisieren sich über Mehr → App-Update.
 - **Tor-Ton** (`notify/GoalSound.kt`, Karte «Tor-Ton» in den Benachrichtigungen): Toralarm (Standard), Sirene,
   Fanfare, Standardton, Ton vom Handy, Stumm. Gegentore im Kanal `goals` mit Standardton.
   **Geprüft** im Emulator: Karte (Darkmode), Auswahl, Vorschau startet die Wiedergabe, Kanalwechsel,
@@ -16,15 +16,19 @@ Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befeh
 - **Widget «Automatisch»** (`widget/AutoPhase.kt`, 2 × 2 und breit): Live → Resultat → nächstes Spiel → letzte Resultate.
   **Geprüft** im Emulator mit simuliertem Live-Spiel und verstellter Uhr.
   **Nicht geprüft:** echtes Live-Spiel, Phasenwechsel über Stunden auf einem echten Gerät.
+- **Live-Karte** (`LiveCard` in `widget/Widgets.kt`): grosse Logos, Stand in der Mitte, darunter Ereignis und Drittelresultate;
+  gilt für alle Spiel-Widgets mit laufendem Spiel. **Geprüft** im Emulator (klein und breit, echtes Live-Spiel HCAP–FRI vom 06.12.2026).
+  Das «Automatisch»-Widget schaltet ab Anpfiffzeit auf Live (`Auto.runningByClock`), **nicht geprüft** über einen echten Anpfiff.
+- **Tabelle:** Logos grösser, Buchstaben in den Formpunkten zentriert (geprüft).
 - **Darkmode und grössere Widgets** (seit Build 2026120501): im Emulator geprüft.
 
 ## Offene Punkte
 - Matchuhr: Die API liefert `period`/`clock`, aber `docs/SIHF.md` im Backend nennt kein eigenes Uhrfeld von SIHF.
-  **Nie an einem laufenden Spiel geprüft.**
+  Geprüft am laufenden Spiel HCAP–FRI (06.12.2026): Die API lieferte das Drittel («1. Drittel»), aber **keine Spielminute**.
 - Es gibt keine Tests und kein Lint.
 
 ## Nächste Schritte
-1. Während eines Live-Spiels Drittel und Minute in Widget und Game Center mit der echten Matchuhr vergleichen.
+1. Entscheiden, ob die Spielminute weiter gesucht wird (SIHF liefert sie offenbar nicht) oder weggelassen bleibt.
 2. Tor-Ton und Widget «Automatisch» auf dem Handy beobachten.
 
 ## Entscheidungen

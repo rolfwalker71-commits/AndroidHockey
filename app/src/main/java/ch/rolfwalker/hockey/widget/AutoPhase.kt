@@ -41,9 +41,22 @@ object Auto {
 
     private fun resultUntil(last: WGame?): Instant? = last?.takeIf { it.status == Status.FINISHED }?.let { start(it) }?.plus(GAME_LENGTH)?.plus(RESULT_FOR)
 
+    /**
+     * The server flags a game as live only once SIHF delivers it (10–15 min after the face-off): until then the clock decides.
+     * Needs a real face-off time, the 19:45 fallback is too vague.
+     */
+    fun runningByClock(g: WGame?, now: Instant = Instant.now()): Boolean {
+        if (g == null || g.status != Status.SCHEDULED) return false
+        val s = Fmt.parseISO(g.startAt) ?: return false
+        return now >= s && now < s + GAME_LENGTH
+    }
+
+    /** The same game as a live game without data yet (0:0). */
+    fun asLive(g: WGame): WGame = g.copy(status = Status.LIVE, period = g.period ?: "Spielbeginn", home = g.home.copy(score = g.home.score ?: 0), away = g.away.copy(score = g.away.score ?: 0))
+
     /** [next] is the running or next game, [last] the latest finished one. */
     fun decide(now: Instant, next: WGame?, last: WGame?): AutoPhase {
-        if (next != null && Status.isLive(next.status)) return AutoPhase.LIVE
+        if (next != null && (Status.isLive(next.status) || runningByClock(next, now))) return AutoPhase.LIVE
         if (resultUntil(last)?.isAfter(now) == true) return AutoPhase.RESULT
         val s = upcoming(next)?.let { start(it) } ?: return AutoPhase.RECENT
         return if (now >= s - NEXT_FROM && now < s + LATE_START) AutoPhase.NEXT else AutoPhase.RECENT

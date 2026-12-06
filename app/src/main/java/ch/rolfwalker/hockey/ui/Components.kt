@@ -38,6 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -108,7 +111,15 @@ fun FormPips(results: List<String>) {
             val win = GameResult.isWin(r)
             val c = if (win) Tok.win else if (r.startsWith("OT") || r.startsWith("SO")) Tok.warn else Tok.loss
             Box(Modifier.size(18.dp).clip(CircleShape).background(c), contentAlignment = Alignment.Center) {
-                Text(if (win) "S" else "N", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                // fixed line height without font padding, otherwise the letter sits below the centre
+                Text(
+                    if (win) "S" else "N", color = Color.White, fontWeight = FontWeight.Bold,
+                    style = TextStyle(
+                        fontSize = 10.sp, lineHeight = 10.sp, textAlign = TextAlign.Center,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                    ),
+                )
             }
         }
     }

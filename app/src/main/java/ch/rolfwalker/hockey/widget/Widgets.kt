@@ -143,6 +143,11 @@ open class HockeyWidget(private val type: String, private val wideLayout: Boolea
         var recent = false
         val vm: WidgetVM? = when {
             !loggedIn -> null
+            type == "live" -> load(teamId, type).let { live ->
+                // the server flags the game as live only after SIHF delivers it: use the clock until then
+                if (live?.game != null) live else load(teamId, "next-game")?.takeIf { Auto.runningByClock(it.game) }
+                    ?.let { it.copy(type = "live", game = it.game?.let(Auto::asLive)) } ?: live
+            }
             type != "auto" -> load(teamId, type)
             else -> {
                 val next = load(teamId, "next-game")
@@ -152,7 +157,8 @@ open class HockeyWidget(private val type: String, private val wideLayout: Boolea
                     val phase = Auto.decide(now, next.game, last.game)
                     Auto.schedule(context, appWidgetId, Auto.nextCheck(now, phase, next.game, last.game))
                     when (phase) {
-                        AutoPhase.LIVE, AutoPhase.NEXT -> next
+                        AutoPhase.LIVE -> if (Auto.runningByClock(next.game, now)) next.copy(game = next.game?.let(Auto::asLive)) else next
+                        AutoPhase.NEXT -> next
                         AutoPhase.RESULT -> last
                         AutoPhase.RECENT -> {
                             recent = true
@@ -287,6 +293,57 @@ private fun goalLine(g: WGame) = g.lastEvent?.let { e ->
     listOfNotNull(what, e.player, e.time).joinToString(" · ")
 }
 
+/**
+ * Running game: big logos left and right, the score between them, scorer and period scores below.
+ * Sizes follow the widget size within tight limits (launcher heights are unreliable).
+ */
+@Composable
+private fun LiveCard(g: WGame, logos: Map<String, Bitmap?>, wide: Boolean) {
+    val (status, _) = statusLine(g)
+    val size = LocalSize.current
+    val w = size.width.value.toInt()
+    val h = size.height.value.toInt()
+    val tight = h < 170
+    val scoreW = if (wide) 116 else 60
+    val infoRows = if (wide || !tight) 2 else 1
+    val logo = minOf((w - 24 - scoreW) / 2, h - 56 - infoRows * 20 - 22).coerceIn(34, if (wide) 100 else 70)
+    val scoreSp = if (wide) (if (tight) 40 else 50) else if (logo < 44) 26 else 32
+    val score = if (g.home.score != null && g.away.score != null) "${g.home.score}:${g.away.score}" else "0:0"
+    val event = goalLine(g)
+    Column(GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            CardTitle(g, true, if (wide) 18.sp else 14.sp)
+            Spacer(GlanceModifier.defaultWeight())
+            if (g.status != Status.INTERMISSION) T(status, if (wide) 15.sp else 12.sp, WC.live, bold = true)
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                LogoImg(logos[g.home.id], logo)
+                T(g.home.abbr, if (wide) 18.sp else 13.sp, bold = true)
+            }
+            Column(GlanceModifier.width(scoreW.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                T(score, scoreSp.sp, WC.live, bold = true, align = TextAlign.Center)
+                if (wide) g.home.shots?.let { T("Schüsse $it:${g.away.shots ?: "–"}", 12.sp, WC.fg2, align = TextAlign.Center) }
+            }
+            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                LogoImg(logos[g.away.id], logo)
+                T(g.away.abbr, if (wide) 18.sp else 13.sp, bold = true)
+            }
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        (event ?: if (g.status == Status.INTERMISSION) "Pause" else "Noch kein Tor")?.let {
+            Box(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(10.dp).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+                T(it, if (wide) 13.sp else 11.sp, bold = true, align = TextAlign.Center)
+            }
+        }
+        if (infoRows == 2) {
+            val second = periodsLine(g)?.let { "Drittel $it" } ?: if (!wide) g.home.shots?.let { "Schüsse $it:${g.away.shots ?: "–"}" } else null
+            second?.let { Spacer(GlanceModifier.height(2.dp)); T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
+        }
+    }
+}
+
 @Composable
 private fun GameCard(vm: WidgetVM, logos: Map<String, Bitmap?>) {
     val g = vm.game
@@ -294,6 +351,7 @@ private fun GameCard(vm: WidgetVM, logos: Map<String, Bitmap?>) {
         Message(vm.team.abbr, when (vm.type) { "live" -> "Gerade kein Live-Spiel."; "last-game" -> "Noch kein Spiel gespielt."; else -> "Keine kommenden Spiele." })
         return
     }
+    if (Status.isLive(g.status)) { LiveCard(g, logos, wide = false); return }
     val (status, live) = statusLine(g)
     val started = g.status == Status.LIVE || g.status == Status.INTERMISSION || g.status == Status.FINISHED
     val size = LocalSize.current
@@ -518,6 +576,7 @@ private fun GameCardWide(vm: WidgetVM, logos: Map<String, Bitmap?>) {
         }
         return
     }
+    if (Status.isLive(g.status)) { LiveCard(g, logos, wide = true); return }
     val (status, live) = statusLine(g)
     val started = g.status == Status.LIVE || g.status == Status.INTERMISSION || g.status == Status.FINISHED
     val size = LocalSize.current
