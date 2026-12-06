@@ -45,7 +45,7 @@ Paket `ch.rolfwalker.hockey`, eine App ohne weitere Module.
 
 ## Konventionen
 
-- Version: `versionName` wie iOS (aktuell 1.1), `versionCode` im Datumsformat `yyyymmddNN` (aktuell 2026120602).
+- Version: `versionName` wie iOS (aktuell 1.1), `versionCode` im Datumsformat `yyyymmddNN` (aktuell 2026120603).
 - Signierung: `hockey-release.jks` + `keystore.properties` liegen lokal im Projekt und sind in `.gitignore`. Den Schlüssel sichern: Ohne ihn lassen sich installierte Apps nicht mehr aktualisieren.
 - Verteilung: GitHub-Releases (`https://github.com/rolfwalker71-commits/AndroidHockey/releases`), APK als Asset `androidHockey-<Version>-<Build>.apk`. Neue Versionen nur mit demselben Signierschlüssel, sonst scheitert das In-App-Update. Es braucht keine Geräte-Registrierung und kein Play-Store-Konto.
 - UI-Sprache Deutsch (Schweizer Schreibweise, kein «ß»), Datum `dd.mm.yyyy`, Zeit `hh:mm`. Code-Kommentare und Commit-Messages Englisch.

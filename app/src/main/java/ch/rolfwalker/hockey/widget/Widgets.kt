@@ -30,6 +30,7 @@ import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -316,59 +317,58 @@ private fun goalLine(g: WGame): String? = g.lastEvent?.let { e ->
     }
 }
 
+/** A logo that fills the space the layout gives it (the launcher's size reports differ between variants and are unreliable). */
+@Composable
+private fun FlexLogo(bmp: Bitmap?, pad: Int, modifier: GlanceModifier) {
+    if (bmp != null) Image(ImageProvider(bmp), null, modifier.padding(pad.dp), contentScale = ContentScale.Fit)
+    else Box(modifier.padding(pad.dp)) { Box(GlanceModifier.fillMaxSize().background(WC.panel).cornerRadius(24.dp)) {} }
+}
+
 /**
- * Running game. Wide: big logos left and right, the score between them. Small: the logos as large as in the
- * "next game" card (two side by side), the score big below. Scorer and period scores at the bottom.
- * Sizes follow the widget size within tight limits (launcher heights are unreliable).
+ * Running game. Wide: logos left and right, the score between them. Small: two logos side by side, the score below.
+ * Scorer / last event at the bottom. Nothing here depends on LocalSize: Glance builds one layout per reported size and
+ * some launchers show a smaller one later on, so the logos take whatever height is left (weights) and the texts stay fixed.
  */
 @Composable
 private fun LiveCard(g: WGame, logos: Map<String, Bitmap?>, wide: Boolean) {
     val (status, _) = statusLine(g)
-    val size = LocalSize.current
-    val w = size.width.value.toInt()
-    val h = size.height.value.toInt()
-    val tight = h < 190
-    val mini = h < 160
     val score = if (g.home.score != null && g.away.score != null) "${g.home.score}:${g.away.score}" else "0:0"
     val event = goalLine(g) ?: if (g.status == Status.INTERMISSION) "Pause" else if ((g.home.score ?: 0) + (g.away.score ?: 0) == 0) "Noch kein Tor" else "Spiel läuft"
-    val periods = periodsLine(g)?.let { "Drittel $it" }
     val shots = g.home.shots?.let { "Schüsse $it:${g.away.shots ?: "–"}" }
     Column(GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CardTitle(g, true, if (wide) 18.sp else if (mini) 13.sp else 15.sp)
+            CardTitle(g, true, if (wide) 18.sp else 14.sp)
             Spacer(GlanceModifier.defaultWeight())
-            if (g.status != Status.INTERMISSION) T(status, if (wide) 15.sp else if (mini) 11.sp else 13.sp, WC.live, bold = true)
+            if (g.status != Status.INTERMISSION) T(status, if (wide) 15.sp else 12.sp, WC.live, bold = true)
         }
-        Spacer(GlanceModifier.defaultWeight())
         if (wide) {
-            val scoreW = 130
-            val logo = minOf((w - 24 - scoreW) / 2, h - (if (tight) 88 else 112)).coerceIn(48, 110)
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TeamColumn(g.home, logos[g.home.id], logo, GlanceModifier.defaultWeight())
-                Column(GlanceModifier.width(scoreW.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    T(score, if (tight) 46.sp else 56.sp, WC.live, bold = true, align = TextAlign.Center)
-                    shots?.let { T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
-                }
-                TeamColumn(g.away, logos[g.away.id], logo, GlanceModifier.defaultWeight())
-            }
-        } else {
-            val logo = if (mini) 40 else minOf((w - 24) / 2 - 4, h - (if (tight) 118 else 134)).coerceIn(40, 88)
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                listOf(g.home, g.away).forEach { side ->
-                    Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        LogoImg(logos[side.id], logo)
-                        T(side.abbr, if (mini) 12.sp else if (tight) 14.sp else 17.sp, bold = true)
+            Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                listOf(g.home, g.away).forEachIndexed { i, side ->
+                    if (i == 1) Column(GlanceModifier.width(124.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        T(score, 50.sp, WC.live, bold = true, align = TextAlign.Center)
+                        shots?.let { T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
+                    }
+                    Column(GlanceModifier.defaultWeight().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        FlexLogo(logos[side.id], 8, GlanceModifier.fillMaxWidth().defaultWeight())
+                        T(side.abbr, 18.sp, bold = true, align = TextAlign.Center)
                     }
                 }
             }
-            Spacer(GlanceModifier.defaultWeight())
-            T(score, if (mini) 28.sp else if (tight) 38.sp else 46.sp, WC.live, bold = true)
+        } else {
+            Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                listOf(g.home, g.away).forEach { side ->
+                    Column(GlanceModifier.defaultWeight().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        FlexLogo(logos[side.id], 6, GlanceModifier.fillMaxWidth().defaultWeight())
+                        T(side.abbr, 14.sp, bold = true, align = TextAlign.Center)
+                    }
+                }
+            }
+            T(score, 36.sp, WC.live, bold = true, align = TextAlign.Center)
         }
-        Spacer(GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.height(3.dp))
         Box(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(10.dp).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
             T(event, if (wide) 13.sp else 11.sp, bold = true, align = TextAlign.Center)
         }
-        (periods ?: if (!wide) shots else null)?.takeIf { wide || !tight }?.let { Spacer(GlanceModifier.height(2.dp)); T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
     }
 }
 
