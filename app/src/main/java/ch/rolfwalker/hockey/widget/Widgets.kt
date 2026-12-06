@@ -325,7 +325,7 @@ private fun FlexLogo(bmp: Bitmap?, pad: Int, modifier: GlanceModifier) {
 }
 
 /**
- * Running game. Wide: logos left and right, the score between them. Small: two logos side by side, the score below.
+ * Running game: logo left, score between, logo right (all sizes).
  * Scorer / last event at the bottom. Nothing here depends on LocalSize: Glance builds one layout per reported size and
  * some launchers show a smaller one later on, so the logos take whatever height is left (weights) and the texts stay fixed.
  */
@@ -341,29 +341,19 @@ private fun LiveCard(g: WGame, logos: Map<String, Bitmap?>, wide: Boolean) {
             Spacer(GlanceModifier.defaultWeight())
             if (g.status != Status.INTERMISSION) T(status, if (wide) 15.sp else 12.sp, WC.live, bold = true)
         }
-        if (wide) {
-            Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                listOf(g.home, g.away).forEachIndexed { i, side ->
-                    if (i == 1) Column(GlanceModifier.width(124.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        T(score, 50.sp, WC.live, bold = true, align = TextAlign.Center)
-                        shots?.let { T(it, 12.sp, WC.fg2, align = TextAlign.Center) }
-                    }
-                    Column(GlanceModifier.defaultWeight().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        FlexLogo(logos[side.id], 8, GlanceModifier.fillMaxWidth().defaultWeight())
-                        T(side.abbr, 18.sp, bold = true, align = TextAlign.Center)
-                    }
+        // logo | score | logo in every size (the small widget only gets a narrower score column)
+        Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+            listOf(g.home, g.away).forEachIndexed { i, side ->
+                if (i == 1) Column(GlanceModifier.width(if (wide) 124.dp else 84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    T(score, if (wide) 50.sp else 36.sp, WC.live, bold = true, align = TextAlign.Center)
+                    shots?.let { T(it, if (wide) 12.sp else 10.sp, WC.fg2, align = TextAlign.Center) }
+                }
+                Column(GlanceModifier.defaultWeight().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    FlexLogo(logos[side.id], if (wide) 8 else 4, GlanceModifier.fillMaxWidth().defaultWeight())
+                    T(side.abbr, if (wide) 18.sp else 14.sp, bold = true, align = TextAlign.Center)
+                    Spacer(GlanceModifier.height(if (wide) 14.dp else 8.dp)) // lifts the abbreviation off the event banner
                 }
             }
-        } else {
-            Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                listOf(g.home, g.away).forEach { side ->
-                    Column(GlanceModifier.defaultWeight().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        FlexLogo(logos[side.id], 6, GlanceModifier.fillMaxWidth().defaultWeight())
-                        T(side.abbr, 14.sp, bold = true, align = TextAlign.Center)
-                    }
-                }
-            }
-            T(score, 36.sp, WC.live, bold = true, align = TextAlign.Center)
         }
         Spacer(GlanceModifier.height(3.dp))
         Box(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(10.dp).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
