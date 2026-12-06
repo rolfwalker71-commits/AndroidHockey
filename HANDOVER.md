@@ -19,7 +19,7 @@ Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befeh
 - **Live-Karte** (`LiveCard` in `widget/Widgets.kt`): grosse Logos, Stand in der Mitte, darunter Ereignis und Drittelresultate;
   gilt für alle Spiel-Widgets mit laufendem Spiel. **Geprüft** im Emulator (klein und breit, echtes Live-Spiel HCAP–FRI vom 06.12.2026).
   Das «Automatisch»-Widget schaltet ab Anpfiffzeit auf Live (`Auto.runningByClock`), **nicht geprüft** über einen echten Anpfiff.
-- **Tabelle:** Logos grösser (44 dp, **in dieser Grösse nicht im Emulator angesehen**), Buchstaben in den Formpunkten zentriert (geprüft).
+- **Tabelle:** Logos grösser (44 dp, im Emulator geprüft), Buchstaben in den Formpunkten zentriert (geprüft).
 - **Darkmode und grössere Widgets** (seit Build 2026120501): im Emulator geprüft.
 
 ## Offene Punkte
