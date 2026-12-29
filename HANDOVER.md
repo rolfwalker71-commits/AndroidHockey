@@ -1,13 +1,13 @@
 # androidHockey – Übergabe
 
-Stand: 06.12.2026 17:19
+Stand: 29.12.2026 20:42
 
 ## Ziel
 Native Android-App (Kotlin, Compose) zum Web-Backend «hockeyapp», Nachbau der iOS-App.
 Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befehle und Architektur stehen in `CLAUDE.md`.
 
-## Erledigter Stand (Version 1.1 / Build 2026120604)
-- Veröffentlichung: GitHub-Release `v1.1-2026120604` (APK, icon.png). Installierte Apps aktualisieren sich über Mehr → App-Update.
+## Erledigter Stand (Version 1.1 / Build 2026122901)
+- Veröffentlichung: GitHub-Release `v1.1-2026122901` (APK, icon.png). Installierte Apps aktualisieren sich über Mehr → App-Update.
 - **Tor-Ton** (`notify/GoalSound.kt`, Karte «Tor-Ton» in den Benachrichtigungen): Toralarm (Standard), Sirene,
   Fanfare, Standardton, Ton vom Handy, Stumm. Gegentore im Kanal `goals` mit Standardton.
   **Geprüft** im Emulator: Karte (Darkmode), Auswahl, Vorschau startet die Wiedergabe, Kanalwechsel,
@@ -28,9 +28,15 @@ Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befeh
   breites Widget mit Logos bis 110 dp und Resultat in der Mitte. Ereignistexte lesbar auf Deutsch (`goalLine` in `widget/Widgets.kt`,
   z. B. «1. Drittel beendet» statt `period_end`). Im Emulator geprüft; **Grössen auf dem Samsung nicht gesehen**.
 - **Tabelle:** Logos grösser (44 dp, im Emulator geprüft), Buchstaben in den Formpunkten zentriert (geprüft).
-- **Logo-Hintergrund im Darkmode** (Pixel: einzelne Logos behielten im Widget nach dem Wechsel einen weissen Hintergrund): Jedes Logo trägt
-  die Kartenfarbe (hell/dunkel) jetzt selbst, zusätzlich werden die Widgets beim Hell/Dunkel-Wechsel neu gesendet, solange der App-Prozess läuft.
-  Die Logo-Dateien sind transparent, die genaue Ursache im Launcher ist **nicht bestätigt**. **Weder kompiliert noch auf einem Gerät geprüft.**
+- **Logo-Hintergrund im Darkmode** (**neu am 29.12.2026**; Pixel: einzelne Logos behielten im Widget «Automatisch (breit)» nach dem automatischen
+  Wechsel einen weissen Hintergrund): Jedes Logo trägt die Kartenfarbe (hell/dunkel) selbst (`LogoImg`, `FlexLogo`), auf getönten Zeilen
+  (Übersicht, eigenes Team in der Tabelle) ausdrücklich transparent (`WC.none`). Zusätzlich sendet `HockeyApp.onConfigurationChanged` die Widgets
+  beim Wechsel neu, solange der App-Prozess läuft.
+  **Geprüft** im Emulator (Android 16, Pixel Launcher, lokale Testdaten, `cmd uimode night yes/no`): alle vier Ansichten, App-Prozess laufend und
+  beendet, andere App im Vordergrund, Bildschirm aus, Ansichtswechsel gleichzeitig mit dem Hell/Dunkel-Wechsel: 72 Messungen ohne Fehler. «Übersicht» 4 × 2
+  je einmal hell und dunkel angesehen. Alle 14 Logo-Dateien sind transparent.
+  **Nicht bestätigt:** Der Fehler liess sich auch mit der alten Version nicht nachstellen (60 Messungen ohne Fehler). Die Ursache ist also weiter nur
+  vermutet, und ob der Fix auf dem Pixel wirkt, ist offen. **Nicht geprüft:** echtes Pixel, zeitgesteuerter Wechsel, Tabelle (breit), kleine Übersicht.
 - **Darkmode und grössere Widgets** (seit Build 2026120501): im Emulator geprüft.
 
 ## Offene Punkte
@@ -41,6 +47,8 @@ Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befeh
 ## Nächste Schritte
 1. Entscheiden, ob die Spielminute weiter gesucht wird (SIHF liefert sie offenbar nicht) oder weggelassen bleibt.
 2. Tor-Ton und Widget «Automatisch» auf dem Handy beobachten.
+3. Auf dem Pixel nach dem automatischen Wechsel in den Dark Mode die Logos prüfen. Tritt der weisse Hintergrund wieder auf: Screenshot,
+   Android-Version und angezeigte Ansicht festhalten, möglichst vor dem Umschalten.
 
 ## Entscheidungen
 - Die Tor-Töne sind selbst synthetisiert (`scripts/make-goal-sounds.py`), damit keine fremden Rechte betroffen sind.
