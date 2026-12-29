@@ -129,6 +129,7 @@ private object WC {
     val loss = ColorProvider(Color(0xFFD6403F), Color(0xFFFF7B79))
     val warn = ColorProvider(Color(0xFFB7791F), Color(0xFFF6C454))
     val white = ColorProvider(Color.White, Color.White)
+    val none = ColorProvider(Color.Transparent, Color.Transparent)
 }
 
 // ---------------------------------------------------------------- widget
@@ -262,11 +263,11 @@ private fun Message(title: String, text: String) {
 /**
  * The logos are transparent. Each image view carries the card colour itself (light / dark), so the launcher recolours it
  * on a theme switch instead of relying on the card behind it (Pixel: some logos kept a white background in dark mode).
- * [bg] = null where the logo sits on a tinted row.
+ * [bg] = WC.none where the logo sits on a tinted row (set explicitly: launchers reuse views and would keep an old background).
  */
 @Composable
-private fun LogoImg(bmp: Bitmap?, size: Int, bg: GColor? = WC.bg) {
-    if (bmp != null) Image(ImageProvider(bmp), null, GlanceModifier.size(size.dp).let { if (bg != null) it.background(bg) else it })
+private fun LogoImg(bmp: Bitmap?, size: Int, bg: GColor = WC.bg) {
+    if (bmp != null) Image(ImageProvider(bmp), null, GlanceModifier.size(size.dp).background(bg))
     else Box(GlanceModifier.size(size.dp).background(WC.panel).cornerRadius((size / 2).dp)) {}
 }
 
@@ -497,13 +498,13 @@ private fun Dashboard(vm: WidgetVM, logos: Map<String, Bitmap?>, wide: Boolean, 
             vm.game?.let { g ->
                 val (status, live) = statusLine(g)
                 Row(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LogoImg(logos[g.home.id], 30); Spacer(GlanceModifier.width(4.dp)); T(g.home.abbr, 11.sp, bold = true)
+                    LogoImg(logos[g.home.id], 30, WC.none); Spacer(GlanceModifier.width(4.dp)); T(g.home.abbr, 11.sp, bold = true)
                     Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         val started = g.home.score != null && g.status != Status.SCHEDULED && g.status != Status.PREGAME
                         T(if (started) "${g.home.score}:${g.away.score}" else (g.time ?: "vs"), 16.sp, if (live) WC.live else WC.fg, bold = true, align = TextAlign.Center)
                         T(status, 9.sp, if (live) WC.live else WC.fg2, align = TextAlign.Center)
                     }
-                    T(g.away.abbr, 11.sp, bold = true); Spacer(GlanceModifier.width(4.dp)); LogoImg(logos[g.away.id], 30)
+                    T(g.away.abbr, 11.sp, bold = true); Spacer(GlanceModifier.width(4.dp)); LogoImg(logos[g.away.id], 30, WC.none)
                 }
                 Spacer(GlanceModifier.height(4.dp))
             }
@@ -528,9 +529,9 @@ private fun DashboardSmall(vm: WidgetVM, logos: Map<String, Bitmap?>) {
         vm.game?.let { g ->
             val (status, live) = statusLine(g)
             Row(GlanceModifier.fillMaxWidth().background(WC.panel).cornerRadius(10.dp).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                LogoImg(logos[g.home.id], 20); Spacer(GlanceModifier.defaultWeight())
+                LogoImg(logos[g.home.id], 20, WC.none); Spacer(GlanceModifier.defaultWeight())
                 T(if (g.home.score != null && g.status != Status.SCHEDULED) "${g.home.score}:${g.away.score}" else status, 12.sp, if (live) WC.live else WC.fg, bold = true)
-                Spacer(GlanceModifier.defaultWeight()); LogoImg(logos[g.away.id], 20)
+                Spacer(GlanceModifier.defaultWeight()); LogoImg(logos[g.away.id], 20, WC.none)
             }
         }
     }
@@ -662,7 +663,7 @@ private fun StandingsWide(vm: WidgetVM, logos: Map<String, Bitmap?>) {
             shown.forEach { r ->
                 Row(GlanceModifier.fillMaxWidth().padding(vertical = 1.dp).let { if (r.fav) it.background(WC.panel).cornerRadius(6.dp) else it }, verticalAlignment = Alignment.CenterVertically) {
                     T("${r.rank}", 11.sp, WC.fg2, modifier = GlanceModifier.width(20.dp))
-                    LogoImg(logos[r.teamId], 18, bg = if (r.fav) null else WC.bg); Spacer(GlanceModifier.width(6.dp))
+                    LogoImg(logos[r.teamId], 18, bg = if (r.fav) WC.none else WC.bg); Spacer(GlanceModifier.width(6.dp))
                     T(r.abbr, 12.sp, bold = r.fav, modifier = GlanceModifier.defaultWeight())
                     T("${r.gp}", 11.sp, WC.fg2, modifier = GlanceModifier.width(26.dp), align = TextAlign.End)
                     T(if (r.gd > 0) "+${r.gd}" else "${r.gd}", 11.sp, WC.fg2, modifier = GlanceModifier.width(34.dp), align = TextAlign.End)
