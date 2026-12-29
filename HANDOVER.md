@@ -28,6 +28,9 @@ Repo: https://github.com/rolfwalker71-commits/AndroidHockey (öffentlich). Befeh
   breites Widget mit Logos bis 110 dp und Resultat in der Mitte. Ereignistexte lesbar auf Deutsch (`goalLine` in `widget/Widgets.kt`,
   z. B. «1. Drittel beendet» statt `period_end`). Im Emulator geprüft; **Grössen auf dem Samsung nicht gesehen**.
 - **Tabelle:** Logos grösser (44 dp, im Emulator geprüft), Buchstaben in den Formpunkten zentriert (geprüft).
+- **Logo-Hintergrund im Darkmode** (Pixel: einzelne Logos behielten im Widget nach dem Wechsel einen weissen Hintergrund): Jedes Logo trägt
+  die Kartenfarbe (hell/dunkel) jetzt selbst, zusätzlich werden die Widgets beim Hell/Dunkel-Wechsel neu gesendet, solange der App-Prozess läuft.
+  Die Logo-Dateien sind transparent, die genaue Ursache im Launcher ist **nicht bestätigt**. **Weder kompiliert noch auf einem Gerät geprüft.**
 - **Darkmode und grössere Widgets** (seit Build 2026120501): im Emulator geprüft.
 
 ## Offene Punkte

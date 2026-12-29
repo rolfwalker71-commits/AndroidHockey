@@ -2,23 +2,39 @@ package ch.rolfwalker.hockey
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import ch.rolfwalker.hockey.core.AppState
 import ch.rolfwalker.hockey.core.Api
 import ch.rolfwalker.hockey.core.DiskCache
 import ch.rolfwalker.hockey.core.Logos
 import ch.rolfwalker.hockey.core.Prefs
 import ch.rolfwalker.hockey.notify.Notifier
+import ch.rolfwalker.hockey.widget.Widgets
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class HockeyApp : Application(), SingletonImageLoader.Factory {
+    private var nightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
+
     override fun onCreate() {
         super.onCreate()
+        nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         ensureInit(this)
         Notifier.createChannels(this)
         if (BuildConfig.DEBUG) mainThreadWatchdog()
+    }
+
+    /** Light / dark switch while the process is alive: send the widgets again, so the launcher redraws them completely. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (night == nightMode) return
+        nightMode = night
+        AppState.scope.launch(Dispatchers.IO) { Widgets.updateAll(this@HockeyApp) }
     }
 
     /** Debug: logs the main thread's stack whenever it is blocked for more than 700 ms. */

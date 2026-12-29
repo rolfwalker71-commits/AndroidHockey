@@ -259,9 +259,14 @@ private fun Message(title: String, text: String) {
     }
 }
 
+/**
+ * The logos are transparent. Each image view carries the card colour itself (light / dark), so the launcher recolours it
+ * on a theme switch instead of relying on the card behind it (Pixel: some logos kept a white background in dark mode).
+ * [bg] = null where the logo sits on a tinted row.
+ */
 @Composable
-private fun LogoImg(bmp: Bitmap?, size: Int) {
-    if (bmp != null) Image(ImageProvider(bmp), null, GlanceModifier.size(size.dp))
+private fun LogoImg(bmp: Bitmap?, size: Int, bg: GColor? = WC.bg) {
+    if (bmp != null) Image(ImageProvider(bmp), null, GlanceModifier.size(size.dp).let { if (bg != null) it.background(bg) else it })
     else Box(GlanceModifier.size(size.dp).background(WC.panel).cornerRadius((size / 2).dp)) {}
 }
 
@@ -320,7 +325,7 @@ private fun goalLine(g: WGame): String? = g.lastEvent?.let { e ->
 /** A logo that fills the space the layout gives it (the launcher's size reports differ between variants and are unreliable). */
 @Composable
 private fun FlexLogo(bmp: Bitmap?, pad: Int, modifier: GlanceModifier) {
-    if (bmp != null) Image(ImageProvider(bmp), null, modifier.padding(pad.dp), contentScale = ContentScale.Fit)
+    if (bmp != null) Image(ImageProvider(bmp), null, modifier.background(WC.bg).padding(pad.dp), contentScale = ContentScale.Fit)
     else Box(modifier.padding(pad.dp)) { Box(GlanceModifier.fillMaxSize().background(WC.panel).cornerRadius(24.dp)) {} }
 }
 
@@ -657,7 +662,7 @@ private fun StandingsWide(vm: WidgetVM, logos: Map<String, Bitmap?>) {
             shown.forEach { r ->
                 Row(GlanceModifier.fillMaxWidth().padding(vertical = 1.dp).let { if (r.fav) it.background(WC.panel).cornerRadius(6.dp) else it }, verticalAlignment = Alignment.CenterVertically) {
                     T("${r.rank}", 11.sp, WC.fg2, modifier = GlanceModifier.width(20.dp))
-                    LogoImg(logos[r.teamId], 18); Spacer(GlanceModifier.width(6.dp))
+                    LogoImg(logos[r.teamId], 18, bg = if (r.fav) null else WC.bg); Spacer(GlanceModifier.width(6.dp))
                     T(r.abbr, 12.sp, bold = r.fav, modifier = GlanceModifier.defaultWeight())
                     T("${r.gp}", 11.sp, WC.fg2, modifier = GlanceModifier.width(26.dp), align = TextAlign.End)
                     T(if (r.gd > 0) "+${r.gd}" else "${r.gd}", 11.sp, WC.fg2, modifier = GlanceModifier.width(34.dp), align = TextAlign.End)
